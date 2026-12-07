@@ -38,12 +38,7 @@ If `F` is a `k`-uniform intersecting family where EVERY `d`-subset has degree st
 greater than `Nat.choose (n - d - 1) (k - d - 1)`, derive a contradiction (or an upper
 bound that clashes with M4).
 -/
-theorem m3_no_high_min_d_degree
-    (n k d : ℕ) (F : Finset (Finset (Fin n)))
-    (hd : 2 ≤ d) (hdk : d < k) (hn : 2 * k + 2 * d - 3 ≤ n)
-    (hunif : IsUniformFamily k F) (hint : IsIntersecting F)
-    (hmin : ∀ D ∈ uniformSubsets n d, Nat.choose (n - d - 1) (k - d - 1) < subsetDegree F D) :
-    False := by
+theorem m3_no_high_min_d_degree : M3_NoHighMinDDegreeProp := by
   sorry
 
 /-- **M4**: Technical binomial inequalities needed for the Huang–Zhang spectral bound. -/

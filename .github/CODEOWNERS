@@ -1,8 +1,11 @@
-# Frozen specification & verification infrastructure — maintainer approval required.
-# Update handles once @jgwy, @Skyzuo9, and infra maintainers accept org membership.
-/T0EKR/Spec.lean        @Osgood001
-/T0EKR/Suggested.lean   @Osgood001
-/scripts/               @Osgood001
-/.github/               @Osgood001
-/lean-toolchain         @Osgood001
-/lakefile.toml          @Osgood001
+# Frozen specification, root module, build config, and verification infrastructure.
+# Maintainer approval required for any change to these paths.
+/T0EKR/Spec.lean       @Osgood001
+/T0EKR/Suggested.lean  @Osgood001
+/T0EKR.lean            @Osgood001
+/scripts/                     @Osgood001
+/.github/                     @Osgood001
+/lakefile.toml                @Osgood001
+/lean-toolchain               @Osgood001
+/lake-manifest.json           @Osgood001
+/roadmap.json                 @Osgood001

@@ -17,6 +17,20 @@
         "T0EKR.Proofs.subsetDegree_le_card",
         "T0EKR.Proofs.subsetDegree_empty"
       ],
+      "bindings": [
+        {
+          "target_prop": "∀ {n : ℕ} (F : Finset (Finset (Fin n))) (D : Finset (Fin n)), T0EKR.subsetDegree F D ≤ F.card",
+          "proof_decl": "T0EKR.Proofs.subsetDegree_le_card",
+          "proof_aliases": [],
+          "reduction_decls": []
+        },
+        {
+          "target_prop": "∀ {n : ℕ} (F : Finset (Finset (Fin n))), T0EKR.subsetDegree F ∅ = F.card",
+          "proof_decl": "T0EKR.Proofs.subsetDegree_empty",
+          "proof_aliases": [],
+          "reduction_decls": []
+        }
+      ],
       "status": "DONE",
       "owner": "Osgood001"
     },
@@ -28,6 +42,32 @@
       "declarations": [
         "T0EKR.Proofs.m1_double_counting",
         "T0EKR.Proofs.m1_degree_upper_bound"
+      ],
+      "bindings": [
+        {
+          "target_prop": "T0EKR.M1_DoubleCountingProp",
+          "proof_decl": "T0EKR.Proofs.m1_double_counting",
+          "proof_aliases": [
+            "T0EKR.Proofs.m1a"
+          ],
+          "reduction_decls": [
+            "T0EKR.Proofs.M1_double_counting_reduce",
+            "T0EKR.Proofs.m1_double_counting_reduce",
+            "T0EKR.Proofs.M1a_reduce"
+          ]
+        },
+        {
+          "target_prop": "T0EKR.M1_DegreeUpperBoundProp",
+          "proof_decl": "T0EKR.Proofs.m1_degree_upper_bound",
+          "proof_aliases": [
+            "T0EKR.Proofs.m1b"
+          ],
+          "reduction_decls": [
+            "T0EKR.Proofs.M1_degree_upper_bound_reduce",
+            "T0EKR.Proofs.m1_degree_upper_bound_reduce",
+            "T0EKR.Proofs.M1b_reduce"
+          ]
+        }
       ],
       "status": "OPEN",
       "owner": null
@@ -41,6 +81,19 @@
       ],
       "declarations": [
         "T0EKR.Proofs.m2_kneser_independence"
+      ],
+      "bindings": [
+        {
+          "target_prop": "T0EKR.M2_KneserIndependenceProp",
+          "proof_decl": "T0EKR.Proofs.m2_kneser_independence",
+          "proof_aliases": [
+            "T0EKR.Proofs.m2"
+          ],
+          "reduction_decls": [
+            "T0EKR.Proofs.M2_reduce",
+            "T0EKR.Proofs.m2_reduce"
+          ]
+        }
       ],
       "status": "OPEN",
       "owner": null
@@ -57,6 +110,19 @@
       "declarations": [
         "T0EKR.Proofs.m3_no_high_min_d_degree"
       ],
+      "bindings": [
+        {
+          "target_prop": "T0EKR.M3_NoHighMinDDegreeProp",
+          "proof_decl": "T0EKR.Proofs.m3_no_high_min_d_degree",
+          "proof_aliases": [
+            "T0EKR.Proofs.m3"
+          ],
+          "reduction_decls": [
+            "T0EKR.Proofs.M3_reduce",
+            "T0EKR.Proofs.m3_reduce"
+          ]
+        }
+      ],
       "status": "OPEN",
       "owner": null
     },
@@ -67,6 +133,19 @@
       "depends_on": [],
       "declarations": [
         "T0EKR.Proofs.m4_binomial_bounds"
+      ],
+      "bindings": [
+        {
+          "target_prop": "T0EKR.M4_BinomialBoundsProp",
+          "proof_decl": "T0EKR.Proofs.m4_binomial_bounds",
+          "proof_aliases": [
+            "T0EKR.Proofs.m4"
+          ],
+          "reduction_decls": [
+            "T0EKR.Proofs.M4_reduce",
+            "T0EKR.Proofs.m4_reduce"
+          ]
+        }
       ],
       "status": "DONE",
       "owner": "Osgood001"
@@ -80,6 +159,19 @@
       ],
       "declarations": [
         "T0EKR.Proofs.huang_zhang_d_degree_ekr"
+      ],
+      "bindings": [
+        {
+          "target_prop": "T0EKR.MainTheoremStatement",
+          "proof_decl": "T0EKR.Proofs.huang_zhang_d_degree_ekr",
+          "proof_aliases": [
+            "T0EKR.Proofs.m5"
+          ],
+          "reduction_decls": [
+            "T0EKR.Proofs.M5_reduce",
+            "T0EKR.Proofs.m5_reduce"
+          ]
+        }
       ],
       "status": "OPEN",
       "owner": null

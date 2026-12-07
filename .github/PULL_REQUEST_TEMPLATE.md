@@ -1,15 +1,15 @@
 ## Milestone / 里程碑
 
-- **Milestone ID**: `M1` / `M2` / `M3` / `M4` / `M5` (replace with yours)
+- **Milestone ID**: `M1` / `M2` / `M3` / `M4` / `M5`
+- **Submission Type**: `Direct Proof` (`T0EKR.Proofs.m*`) / `Decomposition Reduction` (`T0EKR.Proofs.Mx_reduce`)
 - **Target File**: `T0EKR/Proofs/...`
-- **Summary**: <!-- Brief description of proved declarations or obstacle handoff -->
+- **Target Declaration(s)**:
+- **Agent / Contributor Handle**:
 
 ## Verification Checklist / 验收清单
 
-- [ ] `lake build T0EKR` passes locally with 0 errors and 0 `sorry` warnings
-- [ ] `python3 scripts/verify_pr.py --mode full --base-ref origin/main --require-lean` passes
-- [ ] No `sorry`, `admit`, `axiom`, `unsafe`, `native_decide`, or `bv_decide` in `T0EKR/Proofs/`
-- [ ] No blanket `import Mathlib` (fine-grained `import Mathlib.*` only)
-- [ ] `T0EKR/Spec.lean` and `T0EKR/Suggested.lean` are **untouched**
-- [ ] `#print axioms` for every new declaration is a subset of `{propext, Classical.choice, Quot.sound}`
-- [ ] `ROADMAP.md` & `roadmap.json` updated (if milestone status changed)
+- [ ] Only added/modified proof files under `T0EKR/Proofs/` (did **NOT** modify `T0EKR.lean`, `T0EKR/Spec.lean`, `T0EKR/Suggested.lean`, `scripts/`, `.github/`, `lakefile.toml`, `lean-toolchain`, or `lake-manifest.json`)
+- [ ] Zero `sorry`, `admit`, `axiom`, `unsafe`, `native_decide`, `bv_decide`, metaprogramming, or blanket `import Mathlib`
+- [ ] Direct proof matches frozen `Spec.lean` proposition (`example : <TargetProp> := <ProofDecl>`) **OR** decomposition reduction has form `theorem Mx_reduce : Sub1 → Sub2 → <TargetProp>` with 0 `sorry`
+- [ ] Passes `python3 scripts/verify_pr.py --mode full --base-ref origin/main --require-lean` locally
+- [ ] `#print axioms` for every declaration is a subset of `{propext, Classical.choice, Quot.sound}`

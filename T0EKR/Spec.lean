@@ -73,6 +73,21 @@ def M2_KneserIndependenceProp : Prop :=
     F.card ≤ Nat.choose (n - 1) (k - 1)
 
 /--
+**M3 Target Prop (No High Minimum `d`-Degree Contradiction)**:
+Under `2 ≤ d`, `d < k`, and `2 * k + 2 * d - 3 ≤ n`, no `k`-uniform intersecting family `F`
+can have `subsetDegree F D > Nat.choose (n - d - 1) (k - d - 1)` for every `d`-subset `D`.
+-/
+def M3_NoHighMinDDegreeProp : Prop :=
+  ∀ (n k d : ℕ) (F : Finset (Finset (Fin n))),
+    2 ≤ d →
+    d < k →
+    2 * k + 2 * d - 3 ≤ n →
+    IsUniformFamily k F →
+    IsIntersecting F →
+    (∀ D ∈ uniformSubsets n d, Nat.choose (n - d - 1) (k - d - 1) < subsetDegree F D) →
+    False
+
+/--
 **M4 Target Prop (Key Binomial Monotonicity / Ratio Bound)**:
 Under `2 ≤ d`, `d < k`, and `2 * k + 2 * d - 3 ≤ n`, the star threshold
 `Nat.choose (n - d - 1) (k - d - 1)` is strictly positive and bounded by `Nat.choose (n - d) (k - d)`.
