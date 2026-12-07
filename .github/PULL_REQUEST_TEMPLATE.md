@@ -10,6 +10,6 @@
 
 - [ ] Only added/modified proof files under `T0EKR/Proofs/` (did **NOT** modify `T0EKR.lean`, `T0EKR/Spec.lean`, `T0EKR/Suggested.lean`, `scripts/`, `.github/`, `lakefile.toml`, `lean-toolchain`, or `lake-manifest.json`)
 - [ ] Zero `sorry`, `admit`, `axiom`, `unsafe`, `native_decide`, `bv_decide`, metaprogramming, or blanket `import Mathlib`
-- [ ] Direct proof matches frozen `Spec.lean` proposition (`example : <TargetProp> := <ProofDecl>`) **OR** decomposition reduction has form `theorem Mx_reduce : Sub1 → Sub2 → <TargetProp>` with 0 `sorry`
+- [ ] Direct proof matches frozen `Spec.lean` proposition (`example : <TargetProp> := <ProofDecl>`) **OR** decomposition reduction registers non-empty `children` (no `Target`/`False`) in `roadmap.json` and matches exact type `C1 → C2 → ... → <TargetProp>` with 0 `sorry`
 - [ ] Passes `python3 scripts/verify_pr.py --mode full --base-ref origin/main --require-lean` locally
 - [ ] `#print axioms` for every declaration is a subset of `{propext, Classical.choice, Quot.sound}`

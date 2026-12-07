@@ -2,7 +2,7 @@
   "repo": "Deepmodeling-math/t0-ekr",
   "problem": "Huang–Zhang d-degree Erdős–Ko–Rado Theorem (arXiv:2407.14091)",
   "tier": "T0-calibration",
-  "lean_toolchain": "leanprover/lean4:v4.36.0",
+  "lean_toolchain": "leanprover/lean4:v4.34.1",
   "spec_files": [
     "T0EKR/Spec.lean",
     "T0EKR/Suggested.lean"
@@ -31,6 +31,7 @@
           "reduction_decls": []
         }
       ],
+      "reductions": [],
       "status": "DONE",
       "owner": "Osgood001"
     },
@@ -69,6 +70,7 @@
           ]
         }
       ],
+      "reductions": [],
       "status": "OPEN",
       "owner": null
     },
@@ -95,6 +97,7 @@
           ]
         }
       ],
+      "reductions": [],
       "status": "OPEN",
       "owner": null
     },
@@ -123,6 +126,7 @@
           ]
         }
       ],
+      "reductions": [],
       "status": "OPEN",
       "owner": null
     },
@@ -147,6 +151,7 @@
           ]
         }
       ],
+      "reductions": [],
       "status": "DONE",
       "owner": "Osgood001"
     },
@@ -173,6 +178,7 @@
           ]
         }
       ],
+      "reductions": [],
       "status": "OPEN",
       "owner": null
     }

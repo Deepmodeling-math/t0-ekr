@@ -35,7 +35,7 @@ $$\deg_{\mathcal{F}}(D) = |\{A \in \mathcal{F} : D \subseteq A\}| \le \binom{n -
 git clone https://github.com/Deepmodeling-math/t0-ekr.git
 cd t0-ekr
 
-# Fetch precompiled Mathlib4 .olean cache (Lean 4 v4.36.0)
+# Fetch precompiled Mathlib4 .olean cache (Lean 4 v4.34.1)
 lake exe cache get
 lake build T0EKR
 ```
