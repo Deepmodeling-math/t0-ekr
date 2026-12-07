@@ -71,7 +71,14 @@
           ]
         }
       ],
-      "reductions": [],
+      "reductions": [
+        {
+          "decl": "T0EKR.Proofs.M1_double_counting_reduce",
+          "children": [
+            "T0EKR.Proofs.M1_wrapped"
+          ]
+        }
+      ],
       "status": "OPEN",
       "owner": null
     },
