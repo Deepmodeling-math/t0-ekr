@@ -5,6 +5,7 @@
   "lean_toolchain": "leanprover/lean4:v4.34.1",
   "spec_files": [
     "T0EKR/Spec.lean",
+    "T0EKR/Subproblems.lean",
     "T0EKR/Suggested.lean"
   ],
   "milestones": [

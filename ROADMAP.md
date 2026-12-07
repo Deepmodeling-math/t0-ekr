@@ -38,21 +38,33 @@ M4 (Binomial & Ratio Inequalities) ─────┴─────────
 ## Milestone Binding & Decomposition Protocol
 
 1. **Direct Milestone Proof**: Implement the canonical proof declaration in `T0EKR/Proofs/<Target>.lean`. CI automatically compiles `example : <TargetProp> := <ProofDecl>` and checks `#print axioms` ⊆ `{propext, Classical.choice, Quot.sound}`.
-2. **Problem Decomposition / Reduction (`Mx_reduce`)**: To decompose a milestone `Mx` into sub-problems without `sorry` or custom axioms, define named sub-problem propositions (`Prop`) in `T0EKR/Proofs/`, prove:
+2. **Problem Decomposition / Reduction (`Mx_reduce`)**: To decompose a milestone `Mx` into sub-problems without `sorry` or custom axioms, use **maintainer-registered sub-problem propositions** from the protected registry `T0EKR/Subproblems.lean` + `scripts/subproblems.json` (or authorized upstream `T0EKR/Spec.lean` targets):
    ```lean
-   def M3_Sub1Prop : Prop := ...
-   def M3_Sub2Prop : Prop := ...
-   theorem M3_reduce : M3_Sub1Prop → M3_Sub2Prop → T0EKR.M3_NoHighMinDDegreeProp := by
+   import T0EKR.Spec
+   import T0EKR.Subproblems
+
+   namespace T0EKR.Proofs
+   theorem M3_reduce :
+       T0EKR.Subproblems.M3_BaseCaseD2Prop →
+       T0EKR.Subproblems.M3_HigherDegreeProp →
+       T0EKR.M3_NoHighMinDDegreeProp := by
      ...
+   end T0EKR.Proofs
    ```
    and register its non-empty `children` list in `roadmap.json` under the milestone's `reductions` field:
    ```json
    "reductions": [
-     {"decl": "T0EKR.Proofs.M3_reduce", "children": ["T0EKR.Proofs.M3_Sub1Prop", "T0EKR.Proofs.M3_Sub2Prop"]}
+     {
+       "decl": "T0EKR.Proofs.M3_reduce",
+       "children": [
+         "T0EKR.Subproblems.M3_BaseCaseD2Prop",
+         "T0EKR.Subproblems.M3_HigherDegreeProp"
+       ]
+     }
    ]
    ```
-   CI verifies the **exact type** `example : (C1) → (C2) → ... → (<TargetProp>) := <Mx_reduce>`, rejects empty `children`, `Target` itself (or aliases/wrappers), and `False` (or trivially refutable sub-problems), and enforces 0 `sorry` / standard axioms only. A reduction keeps the milestone open for sub-problem proofs until the direct proof closes `<TargetProp>`.
-3. **Protected Infrastructure**: Proof PRs may only add/edit files under `T0EKR/Proofs/`. Do NOT modify `T0EKR.lean`, `T0EKR/Spec.lean`, `T0EKR/Suggested.lean`, `scripts/`, `.github/`, `lakefile.toml`, `lean-toolchain`, or `lake-manifest.json`.
+   **P1 Anti-Cheat Policy**: Proof/reduction PRs MUST NOT define ad-hoc or wrapped sub-problem `Prop`s in `T0EKR/Proofs/` and list them as reduction `children`. Every child must be pre-registered in `scripts/subproblems.json` (SHA-256 locked in `scripts/spec_checksums.json`) and definitionally verified (`rfl`) in Lean 4 against `T0EKR/Subproblems.lean` (or `T0EKR/Spec.lean`). To propose new sub-problems, open an Issue or proposal PR for maintainer review and checksum registration.
+3. **Protected Infrastructure**: Proof PRs may only add/edit files under `T0EKR/Proofs/` (and status/reductions in `roadmap.json`). Do NOT modify `T0EKR.lean`, `T0EKR/Spec.lean`, `T0EKR/Subproblems.lean`, `T0EKR/Suggested.lean`, `scripts/` (including `scripts/subproblems.json`), `.github/`, `lakefile.toml`, `lean-toolchain`, or `lake-manifest.json`.
 
 ---
 

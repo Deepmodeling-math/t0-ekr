@@ -1,0 +1,107 @@
+{
+  "repo": "Deepmodeling-math/t0-ekr",
+  "root_module": "T0EKR",
+  "schema_version": 1,
+  "subproblems": [
+    {
+      "approved_by": "Osgood001",
+      "decl": "T0EKR.Subproblems.M1_DoubleCounting_FiberSwapProp",
+      "id": "M1.1",
+      "milestone": "M1",
+      "note": "Swap summation order between d-subsets D and family members A ∈ F.",
+      "prop_signature": "∀ (n d : ℕ) (F : Finset (Finset (Fin n))), ∑ D ∈ T0EKR.uniformSubsets n d, T0EKR.subsetDegree F D = ∑ A ∈ F, ((T0EKR.uniformSubsets n d).filter (fun D => D ⊆ A)).card",
+      "signature_sha256": "4e4f80068a81d572ca57d745a3dd289d131a3f934e1f0058fc397796fb8d4968",
+      "source_file": "T0EKR/Subproblems.lean",
+      "target_prop": "T0EKR.M1_DoubleCountingProp"
+    },
+    {
+      "approved_by": "Osgood001",
+      "decl": "T0EKR.Subproblems.M1_DoubleCounting_SubsetCountProp",
+      "id": "M1.2",
+      "milestone": "M1",
+      "note": "Every k-element subset A ⊆ Fin n contains exactly Nat.choose k d d-subsets.",
+      "prop_signature": "∀ (n k d : ℕ) (A : Finset (Fin n)), A.card = k → ((T0EKR.uniformSubsets n d).filter (fun D => D ⊆ A)).card = Nat.choose k d",
+      "signature_sha256": "c0ce478029f146f30beb70b662e160a9f2f56af23257005a0153647d30eabd78",
+      "source_file": "T0EKR/Subproblems.lean",
+      "target_prop": "T0EKR.M1_DoubleCountingProp"
+    },
+    {
+      "approved_by": "Osgood001",
+      "decl": "T0EKR.Subproblems.M3_BaseCaseD2Prop",
+      "id": "M3.1",
+      "milestone": "M3",
+      "note": "Base case d = 2 of the Huang-Zhang no-high-minimum-degree contradiction.",
+      "prop_signature": "∀ (n k : ℕ) (F : Finset (Finset (Fin n))), 2 < k → 2 * k + 1 ≤ n → T0EKR.IsUniformFamily k F → T0EKR.IsIntersecting F → (∀ D ∈ T0EKR.uniformSubsets n 2, Nat.choose (n - 3) (k - 3) < T0EKR.subsetDegree F D) → False",
+      "signature_sha256": "f9ad05879722252dc5ec6c204422fbda9caf2dcf97d2b8a7b49820ba4f9005f0",
+      "source_file": "T0EKR/Subproblems.lean",
+      "target_prop": "T0EKR.M3_NoHighMinDDegreeProp"
+    },
+    {
+      "approved_by": "Osgood001",
+      "decl": "T0EKR.Subproblems.M3_HigherDegreeProp",
+      "id": "M3.2",
+      "milestone": "M3",
+      "note": "Higher-degree case d ≥ 3 of the Huang-Zhang no-high-minimum-degree contradiction.",
+      "prop_signature": "∀ (n k d : ℕ) (F : Finset (Finset (Fin n))), 3 ≤ d → d < k → 2 * k + 2 * d - 3 ≤ n → T0EKR.IsUniformFamily k F → T0EKR.IsIntersecting F → (∀ D ∈ T0EKR.uniformSubsets n d, Nat.choose (n - d - 1) (k - d - 1) < T0EKR.subsetDegree F D) → False",
+      "signature_sha256": "975d21e924a7d438ceff0a0a3c24dcc84a07a41b8583142d879f116a57bf5f2c",
+      "source_file": "T0EKR/Subproblems.lean",
+      "target_prop": "T0EKR.M3_NoHighMinDDegreeProp"
+    },
+    {
+      "approved_by": "Osgood001",
+      "decl": "T0EKR.M1_DoubleCountingProp",
+      "id": "M3.up.M1a",
+      "milestone": "M3",
+      "note": "Authorized upstream frozen Spec milestone M1a for M3 reductions.",
+      "prop_signature": "∀ (n k d : ℕ) (F : Finset (Finset (Fin n))), T0EKR.IsUniformFamily k F → ∑ D ∈ T0EKR.uniformSubsets n d, T0EKR.subsetDegree F D = F.card * Nat.choose k d",
+      "signature_sha256": "8eacd8ff1204fa48dc7a73fcd46b568975d740dadc02d0a083997531f00ae041",
+      "source_file": "T0EKR/Spec.lean",
+      "target_prop": "T0EKR.M3_NoHighMinDDegreeProp"
+    },
+    {
+      "approved_by": "Osgood001",
+      "decl": "T0EKR.M1_DegreeUpperBoundProp",
+      "id": "M3.up.M1b",
+      "milestone": "M3",
+      "note": "Authorized upstream frozen Spec milestone M1b for M3 reductions.",
+      "prop_signature": "∀ (n k d : ℕ) (F : Finset (Finset (Fin n))) (D : Finset (Fin n)), T0EKR.IsUniformFamily k F → D.card = d → T0EKR.subsetDegree F D ≤ Nat.choose (n - d) (k - d)",
+      "signature_sha256": "f8857c59291a818ae73263bcd91758effc631d338e568c52a0a2e325d6ac8083",
+      "source_file": "T0EKR/Spec.lean",
+      "target_prop": "T0EKR.M3_NoHighMinDDegreeProp"
+    },
+    {
+      "approved_by": "Osgood001",
+      "decl": "T0EKR.M2_KneserIndependenceProp",
+      "id": "M3.up.M2",
+      "milestone": "M3",
+      "note": "Authorized upstream frozen Spec milestone M2 for M3 reductions.",
+      "prop_signature": "∀ (n k : ℕ) (F : Finset (Finset (Fin n))), 1 ≤ k → 2 * k ≤ n → T0EKR.IsUniformFamily k F → T0EKR.IsIntersecting F → F.card ≤ Nat.choose (n - 1) (k - 1)",
+      "signature_sha256": "ca26d9b45e0e6b0f33d527689f2a93b1424349e5b612e4b6ac4cb3c45f9d4356",
+      "source_file": "T0EKR/Spec.lean",
+      "target_prop": "T0EKR.M3_NoHighMinDDegreeProp"
+    },
+    {
+      "approved_by": "Osgood001",
+      "decl": "T0EKR.M4_BinomialBoundsProp",
+      "id": "M3.up.M4",
+      "milestone": "M3",
+      "note": "Authorized upstream frozen Spec milestone M4 for M3 reductions.",
+      "prop_signature": "∀ (n k d : ℕ), 2 ≤ d → d < k → 2 * k + 2 * d - 3 ≤ n → 0 < Nat.choose (n - d - 1) (k - d - 1) ∧ Nat.choose (n - d - 1) (k - d - 1) ≤ Nat.choose (n - d) (k - d)",
+      "signature_sha256": "586f21cd3fcd45f9fd2c66e8878756090a38e9d174a789fe5fc3fed906209d5c",
+      "source_file": "T0EKR/Spec.lean",
+      "target_prop": "T0EKR.M3_NoHighMinDDegreeProp"
+    },
+    {
+      "approved_by": "Osgood001",
+      "decl": "T0EKR.M3_NoHighMinDDegreeProp",
+      "id": "M5.up.M3",
+      "milestone": "M5",
+      "note": "Authorized upstream frozen Spec milestone M3 for M5 main theorem assembly.",
+      "prop_signature": "∀ (n k d : ℕ) (F : Finset (Finset (Fin n))), 2 ≤ d → d < k → 2 * k + 2 * d - 3 ≤ n → T0EKR.IsUniformFamily k F → T0EKR.IsIntersecting F → (∀ D ∈ T0EKR.uniformSubsets n d, Nat.choose (n - d - 1) (k - d - 1) < T0EKR.subsetDegree F D) → False",
+      "signature_sha256": "e3eaa2a830c705f3aebebf86a554601a69077f906c425e7987d9438581af242b",
+      "source_file": "T0EKR/Spec.lean",
+      "target_prop": "T0EKR.MainTheoremStatement"
+    }
+  ],
+  "subproblems_file": "T0EKR/Subproblems.lean"
+}

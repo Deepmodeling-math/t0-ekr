@@ -1,7 +1,8 @@
 # Frozen specification, root module, build config, and verification infrastructure.
 # Maintainer approval required for any change to these paths.
-/T0EKR/Spec.lean       @Osgood001
-/T0EKR/Suggested.lean  @Osgood001
+/T0EKR/Spec.lean        @Osgood001
+/T0EKR/Subproblems.lean @Osgood001
+/T0EKR/Suggested.lean   @Osgood001
 /T0EKR.lean            @Osgood001
 /scripts/                     @Osgood001
 /.github/                     @Osgood001

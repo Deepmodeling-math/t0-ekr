@@ -1,17 +1,20 @@
 {
   "files": {
-    ".github/CODEOWNERS": "c2438ce68d075c56fc5c8711adc51ba0f3b7964baabed2b0a06e2ffda1aaf7a1",
+    ".github/CODEOWNERS": "460bc78290d39d90693d7af7cf2aa0bbf3712a68d93a1b92c9767655093f88c5",
     ".github/PULL_REQUEST_TEMPLATE.md": "5447728f2184fbed0e432c7cf489134fc4f6a050a3b43beb1b5985b13f3e7d91",
-    ".github/workflows/ci.yml": "716a34bfce281ef78cf60250df7bb23777295de975dc40a9db9d0a1cdee4a021",
-    ".github/workflows/pr-guard.yml": "b1c2f4c1c6f6a326a7af9af14c973390d74db69e0409e988ee2cb07dc4722fa6",
-    "T0EKR.lean": "66f7acde1e9d0201e2d813ab4b20f8c80e2a7533023d009503b4b3437ff93cfd",
+    ".github/workflows/ci.yml": "6e39c1cf6047c538d96183e76addc7fc6a0db67302c2d743a2a52ad38cfac6c9",
+    ".github/workflows/pr-guard.yml": "479c0cdaef1b5bf7e611d99a941e64993a454d67881b9d375a4e6b96611cff76",
+    "T0EKR.lean": "2fcb8591b4d404a9e7b1d21991ed67fcc7e0fadcab1779afd83d4c670c8a1e9a",
     "T0EKR/Spec.lean": "1347afb0f31c5667b139e176ba93b7363ec9bdfc00bd298efe60e51b7cb4f60c",
+    "T0EKR/Subproblems.lean": "c434c981c91cc4d3eadcec89ea93b260a60cfdaaa5fd35336d6298c6926499df",
     "T0EKR/Suggested.lean": "7030ff707b73c9e2aea5cc833d0666ea40913f40a954ff53d7d2fc7d17ced1f2",
     "lake-manifest.json": "28878032d6d6767ca3e0df4e2450900fa04726a98c4475f497a75602cd57bb59",
     "lakefile.toml": "26e77b22e9367ff4825815afa3ab1b1e1ae92da788576e8e6f184fe185dc0119",
     "lean-toolchain": "d5edba4e4b8faad9c1baeadb265716d20d03be4d1a2647dc5e35b0c0325bea7b",
-    "scripts/verify_pr.py": "753e558cbc6f6a289a619cf571db6af01721f59ba409529ac0df2eaa6a223f49"
+    "scripts/subproblems.json": "b90fa6d5c10612ea63a0bcbabc4db96604284f00f347f0d163c379b89fe94e6e",
+    "scripts/verify_pr.py": "d395073356c905c17e91acfe0ef5b318c0863ed8d450b25e407fa502dd5ee3c3"
   },
-  "roadmap_bindings_sha256": "5e3175f6cea3e61efef4fdc41e0583f680f811fbdfba853d8288c1ebe2c7e4e2",
-  "schema_version": 2
+  "roadmap_bindings_sha256": "69ae7029d12e9c840461297dd9856595b643bef3d1ec4e5322415974e010a1c5",
+  "schema_version": 3,
+  "subproblems_registry_sha256": "c83e915cf5ff46e6fe1565757664f766195a685d150fe6dae6106cce1ec329b4"
 }

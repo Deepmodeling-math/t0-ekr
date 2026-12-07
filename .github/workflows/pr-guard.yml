@@ -27,6 +27,7 @@ jobs:
 
           protected_exact = {
               "T0EKR/Spec.lean",
+              "T0EKR/Subproblems.lean",
               "T0EKR/Suggested.lean",
               "T0EKR.lean",
               "lakefile.toml",
