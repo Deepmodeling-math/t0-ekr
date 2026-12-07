@@ -126,7 +126,15 @@
           ]
         }
       ],
-      "reductions": [],
+      "reductions": [
+        {
+          "decl": "T0EKR.Proofs.M3_reduce",
+          "children": [
+            "T0EKR.Proofs.M3_RegressionSub1",
+            "T0EKR.Proofs.M3_RegressionSub2"
+          ]
+        }
+      ],
       "status": "OPEN",
       "owner": null
     },
