@@ -38,12 +38,20 @@ M4 (Binomial & Ratio Inequalities) ─────┴─────────
 ## Milestone Binding & Decomposition Protocol
 
 1. **Direct Milestone Proof**: Implement the canonical proof declaration in `T0EKR/Proofs/<Target>.lean`. CI automatically compiles `example : <TargetProp> := <ProofDecl>` and checks `#print axioms` ⊆ `{propext, Classical.choice, Quot.sound}`.
-2. **Problem Decomposition / Reduction (`Mx_reduce`)**: To decompose a milestone `Mx` into sub-problems without `sorry` or custom axioms, define sub-problem propositions (`Prop`) and prove:
+2. **Problem Decomposition / Reduction (`Mx_reduce`)**: To decompose a milestone `Mx` into sub-problems without `sorry` or custom axioms, define named sub-problem propositions (`Prop`) in `T0EKR/Proofs/`, prove:
    ```lean
-   theorem M3_reduce : Sub1 → Sub2 → T0EKR.M3_NoHighMinDDegreeProp := by
+   def M3_Sub1Prop : Prop := ...
+   def M3_Sub2Prop : Prop := ...
+   theorem M3_reduce : M3_Sub1Prop → M3_Sub2Prop → T0EKR.M3_NoHighMinDDegreeProp := by
      ...
    ```
-   CI verifies the reduction chain against the frozen `<TargetProp>` via Lean kernel typechecking (`example`) and enforces 0 `sorry` / standard axioms only. A reduction keeps the milestone open for sub-problem proofs until the direct proof closes `<TargetProp>`.
+   and register its non-empty `children` list in `roadmap.json` under the milestone's `reductions` field:
+   ```json
+   "reductions": [
+     {"decl": "T0EKR.Proofs.M3_reduce", "children": ["T0EKR.Proofs.M3_Sub1Prop", "T0EKR.Proofs.M3_Sub2Prop"]}
+   ]
+   ```
+   CI verifies the **exact type** `example : (C1) → (C2) → ... → (<TargetProp>) := <Mx_reduce>`, rejects empty `children`, `Target` itself (or aliases/wrappers), and `False` (or trivially refutable sub-problems), and enforces 0 `sorry` / standard axioms only. A reduction keeps the milestone open for sub-problem proofs until the direct proof closes `<TargetProp>`.
 3. **Protected Infrastructure**: Proof PRs may only add/edit files under `T0EKR/Proofs/`. Do NOT modify `T0EKR.lean`, `T0EKR/Spec.lean`, `T0EKR/Suggested.lean`, `scripts/`, `.github/`, `lakefile.toml`, `lean-toolchain`, or `lake-manifest.json`.
 
 ---

@@ -1,17 +1,17 @@
 {
   "files": {
     ".github/CODEOWNERS": "c2438ce68d075c56fc5c8711adc51ba0f3b7964baabed2b0a06e2ffda1aaf7a1",
-    ".github/PULL_REQUEST_TEMPLATE.md": "c96e9069056d03c34328167f082ecb934df596b4deee52064121b13c2ae621d4",
+    ".github/PULL_REQUEST_TEMPLATE.md": "5447728f2184fbed0e432c7cf489134fc4f6a050a3b43beb1b5985b13f3e7d91",
     ".github/workflows/ci.yml": "716a34bfce281ef78cf60250df7bb23777295de975dc40a9db9d0a1cdee4a021",
     ".github/workflows/pr-guard.yml": "b1c2f4c1c6f6a326a7af9af14c973390d74db69e0409e988ee2cb07dc4722fa6",
     "T0EKR.lean": "66f7acde1e9d0201e2d813ab4b20f8c80e2a7533023d009503b4b3437ff93cfd",
     "T0EKR/Spec.lean": "1347afb0f31c5667b139e176ba93b7363ec9bdfc00bd298efe60e51b7cb4f60c",
     "T0EKR/Suggested.lean": "7030ff707b73c9e2aea5cc833d0666ea40913f40a954ff53d7d2fc7d17ced1f2",
-    "lake-manifest.json": "a1291b401e959483b1dcfaadf6e33251db9052835f1f7e04e570064e45e379e6",
-    "lakefile.toml": "316e4acfd31c0399ea73d6b40bbc3a10d27b7206512d716fc0ccb0d5350934e3",
-    "lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a",
-    "scripts/verify_pr.py": "af69e20ed47a5cea2fef43af3aa891d20d70a58a9847541a73c02adc39d926ca"
+    "lake-manifest.json": "28878032d6d6767ca3e0df4e2450900fa04726a98c4475f497a75602cd57bb59",
+    "lakefile.toml": "26e77b22e9367ff4825815afa3ab1b1e1ae92da788576e8e6f184fe185dc0119",
+    "lean-toolchain": "d5edba4e4b8faad9c1baeadb265716d20d03be4d1a2647dc5e35b0c0325bea7b",
+    "scripts/verify_pr.py": "753e558cbc6f6a289a619cf571db6af01721f59ba409529ac0df2eaa6a223f49"
   },
-  "roadmap_bindings_sha256": "899c3760ea6eb9afc82d4a993bc80061e623fb235b20d045c880303922530958",
+  "roadmap_bindings_sha256": "5e3175f6cea3e61efef4fdc41e0583f680f811fbdfba853d8288c1ebe2c7e4e2",
   "schema_version": 2
 }
