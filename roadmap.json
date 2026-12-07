@@ -36,7 +36,9 @@
       "id": "M2",
       "title": "Kneser Graph KG(n,k) Spectrum & Hoffman-Lovasz Bound",
       "file": "T0EKR/Proofs/M2_KneserSpectrum.lean",
-      "depends_on": ["M1"],
+      "depends_on": [
+        "M1"
+      ],
       "declarations": [
         "T0EKR.Proofs.m2_kneser_independence"
       ],
@@ -47,7 +49,11 @@
       "id": "M3",
       "title": "Weighted Pseudo-Adjacency Operator & d-Degree Contradiction",
       "file": "T0EKR/Proofs/M3_DegreeMatrix.lean",
-      "depends_on": ["M1", "M2", "M4"],
+      "depends_on": [
+        "M1",
+        "M2",
+        "M4"
+      ],
       "declarations": [
         "T0EKR.Proofs.m3_no_high_min_d_degree"
       ],
@@ -62,14 +68,16 @@
       "declarations": [
         "T0EKR.Proofs.m4_binomial_bounds"
       ],
-      "status": "OPEN",
-      "owner": null
+      "status": "DONE",
+      "owner": "Osgood001"
     },
     {
       "id": "M5",
       "title": "Main Theorem Assembly (Huang-Zhang Theorem 1.1)",
       "file": "T0EKR/Proofs/M5_MainTheorem.lean",
-      "depends_on": ["M3"],
+      "depends_on": [
+        "M3"
+      ],
       "declarations": [
         "T0EKR.Proofs.huang_zhang_d_degree_ekr"
       ],
