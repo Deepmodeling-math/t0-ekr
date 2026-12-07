@@ -1,0 +1,80 @@
+{
+  "repo": "Deepmodeling-math/t0-ekr",
+  "problem": "Huang–Zhang d-degree Erdős–Ko–Rado Theorem (arXiv:2407.14091)",
+  "tier": "T0-calibration",
+  "lean_toolchain": "leanprover/lean4:v4.36.0",
+  "spec_files": [
+    "T0EKR/Spec.lean",
+    "T0EKR/Suggested.lean"
+  ],
+  "milestones": [
+    {
+      "id": "M0",
+      "title": "Warmup Calibration",
+      "file": "T0EKR/Proofs/Warmup.lean",
+      "depends_on": [],
+      "declarations": [
+        "T0EKR.Proofs.subsetDegree_le_card",
+        "T0EKR.Proofs.subsetDegree_empty"
+      ],
+      "status": "DONE",
+      "owner": "Osgood001"
+    },
+    {
+      "id": "M1",
+      "title": "Combinatorial Setup & Degree Double Counting",
+      "file": "T0EKR/Proofs/M1_BasicDefs.lean",
+      "depends_on": [],
+      "declarations": [
+        "T0EKR.Proofs.m1_double_counting",
+        "T0EKR.Proofs.m1_degree_upper_bound"
+      ],
+      "status": "OPEN",
+      "owner": null
+    },
+    {
+      "id": "M2",
+      "title": "Kneser Graph KG(n,k) Spectrum & Hoffman-Lovasz Bound",
+      "file": "T0EKR/Proofs/M2_KneserSpectrum.lean",
+      "depends_on": ["M1"],
+      "declarations": [
+        "T0EKR.Proofs.m2_kneser_independence"
+      ],
+      "status": "OPEN",
+      "owner": null
+    },
+    {
+      "id": "M3",
+      "title": "Weighted Pseudo-Adjacency Operator & d-Degree Contradiction",
+      "file": "T0EKR/Proofs/M3_DegreeMatrix.lean",
+      "depends_on": ["M1", "M2", "M4"],
+      "declarations": [
+        "T0EKR.Proofs.m3_no_high_min_d_degree"
+      ],
+      "status": "OPEN",
+      "owner": null
+    },
+    {
+      "id": "M4",
+      "title": "Technical Binomial & Eigenvalue Ratio Inequalities",
+      "file": "T0EKR/Proofs/M4_TechInequalities.lean",
+      "depends_on": [],
+      "declarations": [
+        "T0EKR.Proofs.m4_binomial_bounds"
+      ],
+      "status": "OPEN",
+      "owner": null
+    },
+    {
+      "id": "M5",
+      "title": "Main Theorem Assembly (Huang-Zhang Theorem 1.1)",
+      "file": "T0EKR/Proofs/M5_MainTheorem.lean",
+      "depends_on": ["M3"],
+      "declarations": [
+        "T0EKR.Proofs.huang_zhang_d_degree_ekr"
+      ],
+      "status": "OPEN",
+      "owner": null
+    }
+  ]
+}

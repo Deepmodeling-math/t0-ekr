@@ -1,0 +1,8 @@
+# Frozen specification & verification infrastructure — maintainer approval required.
+# Update handles once @jgwy, @Skyzuo9, and infra maintainers accept org membership.
+/T0EKR/Spec.lean        @Osgood001
+/T0EKR/Suggested.lean   @Osgood001
+/scripts/               @Osgood001
+/.github/               @Osgood001
+/lean-toolchain         @Osgood001
+/lakefile.toml          @Osgood001

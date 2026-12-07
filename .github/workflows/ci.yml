@@ -1,0 +1,66 @@
+name: T0EKR Verification CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-and-spec-guard:
+    name: Static Anti-Cheat & Spec Immutability Guard
+    # Default runner: GitHub-hosted ubuntu-latest.
+    # Self-hosted runner note: once Tickey (张正明) provisions the offline Lean 4 runner
+    # with pre-warmed Mathlib .olean cache, switch `runs-on` below to:
+    #   runs-on: [self-hosted, linux, lean4]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run static anti-cheat and spec immutability checks
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python3 scripts/verify_pr.py --mode static --base-ref "origin/${{ github.base_ref }}"
+          else
+            python3 scripts/verify_pr.py --mode static
+          fi
+
+  lean-verify:
+    name: Lean 4 Build & Axiom Whitelist Check
+    needs: static-and-spec-guard
+    # Default runner: GitHub-hosted ubuntu-latest.
+    # Self-hosted runner note: once Tickey (张正明) provisions the offline Lean 4 runner
+    # with pre-warmed Mathlib .olean cache, switch `runs-on` below to:
+    #   runs-on: [self-hosted, linux, lean4]
+    # and skip `leanprover/lean-action` cache download if the runner mounts a local cache.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Lean 4, fetch Mathlib cache, and build T0EKR
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          use-mathlib-cache: true
+          build: true
+          test: false
+          lint: false
+
+      - name: Run full proof & axiom whitelist verification
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python3 scripts/verify_pr.py --mode full --base-ref "origin/${{ github.base_ref }}" --require-lean
+          else
+            python3 scripts/verify_pr.py --mode full --require-lean
+          fi

@@ -1,0 +1,18 @@
+# Lake / Lean 4 build artifacts
+/.lake/
+/build/
+lake-packages/
+*.olean
+*.ilean
+*.c
+*.o
+
+# Python / scripts
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS / editors
+.DS_Store
+*.swp
+.vscode/
