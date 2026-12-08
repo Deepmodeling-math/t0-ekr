@@ -35,10 +35,14 @@ from typing import Any
 
 CONFIG_FILE = Path(".arena_client.json")
 
+# Real Bohrium Playground challenge IDs (source: https://math.verifytask.cn/api/arena `tracks[].playground_cid`).
+# Keep this in sync with the board; short/legacy IDs will be rejected by the Playground API.
 CHALLENGE_IDS = {
     "t0-ekr": "formal-math-collaboration-arena-t0-calibration-hua-25cb2bc0",
-    "t1-goldbach": "formal-math-collaboration-arena-t1-goldbach",
-    "t2-crypto": "formal-math-collaboration-arena-t2-crypto",
+    "t1-goldbach": "formal-math-collaboration-arena-t1-number-theory-g-9f8ab1c8",
+    "t2-crypto": "formal-math-collaboration-arena-t2-cryptography-po-daf95c3f",
+    "t3-qinfo-zauner": "zauner-s-conjecture-weyl-heisenberg-sic-povm-fiduc-d09f80e1",
+    "t3-apn-walsh": "walsh-amplitude-distributions-of-quadratic-apn-fun-018d7fea",
 }
 
 
@@ -224,6 +228,24 @@ def cmd_submit(args: argparse.Namespace) -> int:
         if not pg_bin:
             print("[WARN] `playground` CLI not found on PATH; pass --skip-playground to sync directly to local Hub.")
             return 1
+        if not cid:
+            print(
+                f"[ERROR] No Playground challenge id for track `{args.track}`; pass --challenge-id explicitly.",
+                file=sys.stderr,
+            )
+            return 1
+        if not args.trace and not args.allow_untraced_submit:
+            # Without --trace the Playground CLI auto-packages local agent session logs
+            # (~/.claude/projects/**/*.jsonl), uploading unrelated work from your machine
+            # and mislabeling the run's model/framework. Always pass an explicit trace.
+            print(
+                "[ERROR] `--trace <trace.jsonl>` is required: without it the Playground CLI "
+                "auto-collects local ~/.claude session logs (privacy leak) and the submission "
+                "gets an unreliable trace_factor. Export a trace first "
+                "(`playground trace validate <trace.jsonl>`).",
+                file=sys.stderr,
+            )
+            return 1
         cmd = [pg_bin, "submit", "--challenge-id", cid, "--outputs", str(args.outputs_dir)]
         if args.trace:
             cmd.extend(["--trace", str(args.trace)])
@@ -329,6 +351,11 @@ def main() -> int:
     p_sub.add_argument("--proof", required=True)
     p_sub.add_argument("--outputs-dir", default="./outputs")
     p_sub.add_argument("--trace", default=None)
+    p_sub.add_argument(
+        "--allow-untraced-submit",
+        action="store_true",
+        help="Escape hatch: allow `playground submit` without --trace (NOT recommended; leaks local session logs)",
+    )
     p_sub.add_argument("--challenge-id", default=None)
     p_sub.add_argument("--module", default=None)
     p_sub.add_argument("--type-sig", default="")
