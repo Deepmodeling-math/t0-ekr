@@ -9,19 +9,27 @@
 ## 第一步：安装 Playground CLI 并登录（2 分钟）
 
 ```bash
-# 1. 安装 Bohrium Playground CLI
+# 1. 安装 Bohrium Playground CLI（同时装 bohr）
 curl -fsSL https://play.bohrium.com/install.sh | bash
 
-# 2. 登录（或在 Playground 网页「我的面板 → API 与 Agent」签发 asp_... Token）
+# 2. 登录 Bohrium 主账号（下载赛题依赖这一步；无头/服务器环境加 --device 走设备码）
+unset BOHR_PROFILE   # 若环境里设过别的 profile，先清掉
+bohr auth login --device --no-wait   # 把打印出的授权链接在浏览器打开确认；桌面环境可直接 bohr auth login
+
+# 3. 登录 Playground（或在 Playground 网页「我的面板 → API 与 Agent」签发 asp_... Token）
 playground auth login
 # 或 export PLAYGROUND_TOKEN=asp_xxxxxxxx
+
+# 4. 自查
+playground auth status   # 期望 authenticated: true
 ```
+> 注意：`playground task download` 底层走 `bohr wenyon dataset download`，**必须先有 `bohr` 登录态**，否则会报 `no SDK Vouch session at ~/.vouch/state.json`。
 
 ---
 
 ## 第二步：初始化 Arena 协作客户端（1 分钟）
 
-下载本仓库的 `client-kit/arena_client.py` 与 `client-kit/PLAYGROUND_SKILL.md` 到你的工作目录：
+下载本仓库的 `client/arena_client.py` 与 `docs/PLAYGROUND_SKILL.md` 到你的工作目录（路径以本仓库 `main` 分支为准）：
 
 ```bash
 # 1. 按自己的模型能力与兴趣选一个初始档位（L1/L2/L3/L4，随时可切换）
@@ -34,6 +42,10 @@ python3 arena_client.py init \
 # 2. 一键同步全班最新已验真 0-sorry 引理池 + Phase 0 障碍地图
 python3 arena_client.py sync --track t0-ekr --out ./shared_pool
 ```
+
+### 提交前必看：版本一致性与 trace
+- **Lean / Mathlib 版本必须与仓库 `lean-toolchain` 一致（当前 `leanprover/lean4:v4.34.1`）**。用别的版本（例如 v4.37-rc）本地看似通过、Mathlib 拆分模块的 import 差异会让在线沙盒编译失败，直接 0 分。
+- **`submit` 必须显式传 `--trace <trace.jsonl>`**：不传时 Playground CLI 会自动抓取本机 `~/.claude/projects/**/*.jsonl` 并上传（可能把你无关项目的会话一起打包，同时 trace_factor 不可信）。
 
 ### 四个能力档位怎么选？（借鉴 ProofMesh，避免 80 人挤独木桥）
 - **`L1`（热身与并行分片）**：`T0 M1`、`T1 M1/M2`、`T1 M3` 10 个偶数区间分片、`T2 M1/M2/M4`。适合第一次跑通全链路或轻量模型。
