@@ -49,7 +49,9 @@ spectral part and the final assembly need:
 4. `hz_claim1_core`, `hz_claim3_core` (§6) — the coefficient identities behind Huang–Zhang's
    Claims 1 and 3 (the "straightforward calculations" of the linear combination
    `Lemma 3.3 - (b₁/a₁)·Lemma 3.2`), reduced to four basic binomial-ratio identities and proved
-   in a division-free form.
+   in a division-free form;
+5. `hz_lemma_A3_poly` (§7) — the terminal polynomial inequality of Lemma A.3 (claim 2), the only
+   place in the proof where `n ≥ 2k + 2d - 3` (rather than `2k + 1`) is really needed.
 
 Still missing (and *not* claimed here): the Kneser-graph eigenspace decomposition, the Hoffman
 bound for intersecting families (Lemma 3.2), the inclusion/disjointness matrix quadratic form
@@ -346,5 +348,72 @@ private theorem hz_claim3_core {n k d : ℕ} (hd : 1 ≤ d) (hdk : d < k)
     Nat.cast_sub (show k ≤ n by omega)
   rw [hL, hA, hB, hR, hnk]
   ring
+
+/-! ## 7. The base case of Huang–Zhang Lemma A.3 (Claim 2)
+
+Claim 2 of the proof of Theorem 1.1 asserts `bᵢ ≤ aᵢb₁/a₁` for `i = 2,…,d`; for even `i` this
+needs only `n ≥ 2k+1`, while for odd `i ≥ 3` it is reduced (in Appendix A) to
+`k·S_i(n) − d·T_i(n) ≤ k − d` with
+`S_i(n) = (k−1)_{i−1}/(n−k−1)_{i−1}`, `T_i(n) = [(d−1)_{i−1}]²(n−k−1)_{i−1}/([(n−d−1)_{i−1}]²(k−1)_{i−1})`,
+which holds for `n ≥ 2k + 2d − 3`.  This is the *only* place in the whole proof where
+`n ≥ 2k + 2d − 3` (as opposed to `2k + 1`) is used, and it is the reason the `d = 2` case needs
+only `n ≥ 2k+1` (there is no odd `i ≥ 3` then).
+
+The paper's reduction of Lemma A.3 is: monotonicity in `n` (so that `n = 2k+2d−3` suffices),
+then monotonicity in `i` (so that `i = 3` suffices), then the polynomial inequality
+```
+(4d−12)k³ + (4d²−30d+66)k² − (2d³+3d²−53d+114)k + (6d³−15d²−15d+60) ≥ 0   (d ≥ 3, k ≥ d+1),
+(*)
+```
+obtained after substituting `n = 2k + 2d − 3` into
+`d(2k−4)((k+d−3)n − 2dk + 4) ≤ (n−2k)(k−1)(n−d−1)(n−d−2)`.
+
+Below we verify the terminal step `(*)` (the arithmetic core of Lemma A.3, and the precise
+consumer of `d ≥ 3` / `k ≥ d+1`).  The two monotonicity reductions (in `n` and in `i`) are not
+formalized yet — see `BLUEPRINT_M32.md` §3.2. -/
+
+/-- The terminal polynomial inequality `(*)` of Huang–Zhang Lemma A.3 (base case `n = 2k+2d−3`,
+`i = 3`), over `ℤ`: nonnegative for `d ≥ 3`, `k ≥ d + 1`. -/
+private theorem hz_lemma_A3_poly {k d : ℤ} (hd : 3 ≤ d) (hk : d + 1 ≤ k) :
+    0 ≤ (4 * d - 12) * k ^ 3 + (4 * d ^ 2 - 30 * d + 66) * k ^ 2
+        - (2 * d ^ 3 + 3 * d ^ 2 - 53 * d + 114) * k + (6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60) := by
+  -- the two coefficients of the reduced linear bound `A·k + B`
+  have hfacA : 6 * d ^ 3 - 33 * d ^ 2 + 69 * d - 60
+      = (d - 3) * (6 * d ^ 2 - 15 * d + 24) + 12 := by ring
+  have hfacB : 6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60
+      = (d - 3) * (6 * d ^ 2 + 3 * d - 6) + 42 := by ring
+  have hsq1 : (0 : ℤ) ≤ 6 * d ^ 2 - 15 * d + 24 := by nlinarith [sq_nonneg (12 * d - 15)]
+  have hsq2 : (0 : ℤ) ≤ 6 * d ^ 2 + 3 * d - 6 := by nlinarith [sq_nonneg (6 * d + 1), hd]
+  have hA : (0 : ℤ) ≤ 6 * d ^ 3 - 33 * d ^ 2 + 69 * d - 60 := by
+    rw [hfacA]
+    have := mul_nonneg (show (0 : ℤ) ≤ d - 3 by linarith) hsq1
+    linarith
+  have hB : (0 : ℤ) ≤ 6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60 := by
+    rw [hfacB]
+    have := mul_nonneg (show (0 : ℤ) ≤ d - 3 by linarith) hsq2
+    linarith
+  have h1 : (0 : ℤ) ≤ 4 * d - 12 := by linarith
+  have h2 : (0 : ℤ) ≤ 4 * d ^ 2 - 30 * d + 66 := by nlinarith [sq_nonneg (8 * d - 30)]
+  have hk0 : (0 : ℤ) ≤ k := by linarith
+  have hmul1 : (d + 1) * k ^ 2 ≤ k ^ 3 := by
+    have : (0 : ℤ) ≤ k ^ 2 * (k - (d + 1)) := mul_nonneg (sq_nonneg k) (by linarith)
+    nlinarith [this]
+  have hmul2 : (d + 1) * k ≤ k ^ 2 := by
+    have : (0 : ℤ) ≤ k * (k - (d + 1)) := mul_nonneg hk0 (by linarith)
+    nlinarith [this]
+  have hstep1 : (4 * d - 12) * ((d + 1) * k ^ 2) ≤ (4 * d - 12) * k ^ 3 :=
+    mul_le_mul_of_nonneg_left hmul1 h1
+  have hstep2 : (4 * d ^ 2 - 30 * d + 66) * ((d + 1) * k) ≤ (4 * d ^ 2 - 30 * d + 66) * k ^ 2 :=
+    mul_le_mul_of_nonneg_left hmul2 h2
+  have hstep3 : (4 * d - 12) * ((d + 1) * ((d + 1) * k)) ≤ (4 * d - 12) * ((d + 1) * k ^ 2) :=
+    mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hmul2 (by linarith : (0 : ℤ) ≤ d + 1)) h1
+  have hred : (4 * d - 12) * k ^ 3 + (4 * d ^ 2 - 30 * d + 66) * k ^ 2
+        - (2 * d ^ 3 + 3 * d ^ 2 - 53 * d + 114) * k + (6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60)
+      ≥ (6 * d ^ 3 - 33 * d ^ 2 + 69 * d - 60) * k + (6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60) := by
+    nlinarith [hstep1, hstep2, hstep3]
+  have : (0 : ℤ) ≤ (6 * d ^ 3 - 33 * d ^ 2 + 69 * d - 60) * k + (6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60) := by
+    have := mul_nonneg hA hk0
+    linarith
+  linarith
 
 end T0EKR.Proofs
