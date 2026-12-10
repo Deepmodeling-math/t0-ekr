@@ -406,4 +406,50 @@ private lemma quadratic_strict {n k : ℕ} {F : Finset (Finset (Fin n))} {lam : 
       = 2 * (lam * (Nat.choose (n - 2) 2 * (F.card * Nat.choose k 2))) := by ring
     _ < disjQ F + lam ^ 2 * (Nat.choose n 2 * Nat.choose (n - 2) 2) := hconcl
 
+/-! ### Non-triviality: a high minimum `2`-degree family has no common element
+
+This is the combinatorial substitute for the Hilton–Milner/star analysis: if some element `v`
+were in every member of `F`, then a pair `t ⊆ [n] \ {v}` would have degree at most
+`C(n-3,k-3)`, contradicting the hypothesis.  Hence `F` is "non-trivial" (no covering
+element) — the regime in which `OBST-T0-03` says a star-based argument cannot work, and in
+which the spectral input of Huang–Zhang Lemma 3.2 is indispensable. -/
+
+private lemma exists_mem_notMem_of_high_degree {n k lam : ℕ} {F : Finset (Finset (Fin n))}
+    (hF : T0EKR.IsUniformFamily k F) (hk : 2 < k) (hn : 3 ≤ n)
+    (hlam : lam = Nat.choose (n - 3) (k - 3))
+    (hdeg : ∀ D ∈ T0EKR.uniformSubsets n 2, lam < T0EKR.subsetDegree F D)
+    (v : Fin n) : ∃ A ∈ F, v ∉ A := by
+  by_contra hcon
+  push_neg at hcon
+  have hcard : 2 ≤ ((Finset.univ : Finset (Fin n)).erase v).card := by
+    rw [Finset.card_erase_of_mem (Finset.mem_univ v), Finset.card_univ, Fintype.card_fin]
+    omega
+  obtain ⟨t, ht_sub, ht_card⟩ := Finset.exists_subset_card_eq hcard
+  have htU : t ∈ T0EKR.uniformSubsets n 2 := by
+    rw [T0EKR.uniformSubsets, Finset.mem_powersetCard]
+    exact ⟨Finset.subset_univ t, ht_card⟩
+  have hvt : v ∉ t := fun hv => (Finset.mem_erase.mp (ht_sub hv)).1 rfl
+  have hsub : F.filter (fun A => t ⊆ A)
+      ⊆ (T0EKR.uniformSubsets n k).filter (fun A => insert v t ⊆ A) := by
+    intro A hA
+    rw [Finset.mem_filter] at hA
+    rw [Finset.mem_filter]
+    refine ⟨?_, ?_⟩
+    · rw [T0EKR.uniformSubsets, Finset.mem_powersetCard]
+      exact ⟨Finset.subset_univ A, hF A hA.1⟩
+    · intro x hx
+      rcases Finset.mem_insert.mp hx with rfl | hx'
+      · exact hcon A hA.1
+      · exact hA.2 hx'
+  have hle : T0EKR.subsetDegree F t ≤ Nat.choose (n - 3) (k - 3) := by
+    have h1 : T0EKR.subsetDegree F t = (F.filter (fun A => t ⊆ A)).card := rfl
+    refine h1.trans_le ?_
+    refine (Finset.card_le_card hsub).trans ?_
+    rw [T0EKR.uniformSubsets]
+    rw [Finset.card_filter_powersetCard_subset (insert v t) Finset.univ k
+      (Finset.subset_univ _) (by rw [Finset.card_insert_of_notMem hvt, ht_card]; omega)]
+    rw [Finset.card_univ, Fintype.card_fin, Finset.card_insert_of_notMem hvt, ht_card]
+  have := hdeg t htU
+  omega
+
 end T0EKR.Proofs
