@@ -445,7 +445,7 @@ private lemma exists_mem_notMem_of_high_degree {n k lam : ℕ} {F : Finset (Fins
     (hdeg : ∀ D ∈ T0EKR.uniformSubsets n 2, lam < T0EKR.subsetDegree F D)
     (v : Fin n) : ∃ A ∈ F, v ∉ A := by
   by_contra hcon
-  push_neg at hcon
+  simp only [not_exists, not_and, not_not] at hcon
   have hcard : 2 ≤ ((Finset.univ : Finset (Fin n)).erase v).card := by
     rw [Finset.card_erase_of_mem (Finset.mem_univ v), Finset.card_univ, Fintype.card_fin]
     omega
