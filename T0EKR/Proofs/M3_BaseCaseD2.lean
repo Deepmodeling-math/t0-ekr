@@ -18,40 +18,58 @@ import Mathlib.Tactic.Ring
 Target (protected registry id `M3.1`, `T0EKR.Subproblems.M3_BaseCaseD2Prop`): the `d = 2`
 base case of Huang–Zhang, arXiv:2407.14091, Theorem 1.1.
 
-## Status of this file
+## Status (2026-12-10): the target is **not proved here**; the combinatorial half is
 
-This file contains the **combinatorial core** of the `d = 2` case (double counting,
-disjoint-pair counting, the strict quadratic inequality that the minimum-2-degree hypothesis
-forces) together with a precise statement of the remaining analytic gap in the header below.
-The milestone declaration `m3_base_case_d2` is *not* proved here; every lemma below is
-`private` and is intended as the reusable foundation for the spectral finishing argument.
+`T0EKR.Subproblems.M3_BaseCaseD2Prop` requires the full Huang–Zhang spectral argument
+(arXiv:2407.14091 §3).  This file delivers its *combinatorial* half, kernel-checked with
+zero `sorry`/`axiom`/`native_decide`; every declaration is `private`, so nothing is
+registered publicly and no milestone status is claimed.
 
-## The proof route (paper §3, specialised to `d = 2`)
+| declaration | content |
+|---|---|
+| `card_uniformSubsets_two` | `#(uniformSubsets n 2) = C(n,2)` |
+| `card_filter_disjoint_two` + variants | `#{T ∈ uniformSubsets n 2 : T ∩ S = ∅} = C(n - #S, 2)` |
+| `sum_subsetDegree_uniformSubsets_two` | **double counting at `d = 2`**: `∑_{#D = 2} d_F(D) = #F · C(k,2)` (the `d = 2` instance of milestone `M1`) |
+| `degree_lower_bound` | `(λ+1)·C(n,2) ≤ #F · C(k,2)` from `δ₂(F) > λ` |
+| `sum_sum_disjoint_deg`, `sum_sum_disjoint_left` | the fibre swaps `∑_{S ∩ T = ∅} f(T) = C(n-2,2)·∑_T f(T)` and its `g(S)` analogue |
+| `sum_card_filter_disjoint_two_all` | `#{(S,T) : S ∩ T = ∅} = C(n,2)·C(n-2,2)` |
+| `nat_sub_mul_sub`, `tsub_mul_le` | the truncated-`ℕ` identities that make the Lemma 3.3 expansion go through in `ℕ` (no cast to `ℤ`) |
+| **`quadratic_strict`** | **Huang–Zhang Lemma 3.3 at `d = 2` (necessity direction)**: if every pair has degree `> λ` then `2λ·C(n-2,2)·#F·C(k,2) < Q + λ²·C(n,2)C(n-2,2)` where `Q = ∑_{S ∩ T = ∅} d_S d_T` |
+| `two_mul_lt_of_sub_sub` | the final arithmetic step `0 < (Q - P) - (P - R) → 2P < Q + R` |
+| `exists_mem_notMem_of_high_degree` | **non-triviality**: no element lies in every member of `F` (a covering element would force a pair of degree `≤ C(n-3,k-3)`); this is the Hilton–Milner regime of `OBS-T0-03` |
+| `choose_three_mul_six`, `lemma31_d2` | **Huang–Zhang Lemma 3.1 for `d = 2`**: `C(n-k-3,k-3)·(n-k) ≤ (k-2)·C(n-k,k)`, i.e. `C(n-k-3,k-3) ≤ ((k-2)/(n-k))·C(n-k,k)` (equality exactly when `n = 2k+1`, the `T0-REG-2` boundary) |
 
-Let `F` be `k`-uniform, intersecting, `n ≥ 2k+1`, and put `λ = Nat.choose (n-3) (k-3)`.
-Assume `δ₂(F) > λ`, i.e. `λ < subsetDegree F D` for every pair `D`. Two inequalities are
-combined; the second one is purely combinatorial and is proved below.
+## Remaining gap: the spectral half (Lemma 3.2 + the `d = 2` identity of Lemma 3.3)
 
-* (Lemma 3.3 / `d = 2`) Because `(d_S - λ) (d_T - λ) ≥ 0` for every pair of **disjoint**
-  pairs `S, T`, and both factors are even strictly positive,
+Let `h = 𝟙_F ∈ ℝ^{C(n,k)}`, `h = h_0 + ⋯ + h_k` the decomposition along the Kneser
+eigenspaces `E_i ⊂ ℝ^{C(n,k)}` (eigenvalue `(-1)^i C(n-k-i, k-i)`, `dim E_i = C(n,i) - C(n,i-1)`,
+`E_0 ⊕ ⋯ ⊕ E_i` = span of the `i`-star indicators), and `X_i = ‖h_i‖²`.  Two further inputs
+are needed, neither of which exists in Mathlib:
 
-  `0 < Q - 2λ·C(n-2,2)·C(k,2)·|F| + λ²·C(n,2)·C(n-2,2)`,
-  where `Q = ∑_{S ∩ T = ∅} d_S d_T` — this is `quadratic_strict` below.
+1. **Lemma 3.2 (Hoffman-type).**  `F` intersecting means `hᵀA h = 0` for the Kneser adjacency
+   `A`, hence `0 ≥ a_0X_0 + a_1X_1 + a_2X_2 - c·#F` with `a_i = c + (-1)^i C(n-k-i,k-i)`,
+   `c = ((k-2)/(n-k))·C(n-k,k)`.
+2. **Lemma 3.3's spectral identity at `d = 2`.**  `Q = b_0X_0 + b_1X_1 + b_2X_2` with
+   `b_0 = C(k,2)C(n-2,2)C(n-2,k-2)`, `b_1 = -(k-1)(n-3)C(n-3,k-2)`, `b_2 = C(n-4,k-2)`
+   (from `W_{2,k}ᵀ \overline{W}_{2,2} W_{2,k} = ∑_{i≤2}(-1)^i C(k-i,2-i)² W_{i,k}ᵀ W_{i,k}`
+   and the `W_{i,k}` eigenvalues of Lemma A.1).
 
-* (Lemma 3.2 = Hoffman-type spectral inequality) With `X_i = ‖h_i‖²` the squared norms of
-  the projections of `𝟙_F` onto the Kneser eigenspaces `E_i ⊂ ℝ^{C(n,k)}`, `X_0 = |F|²/C(n,k)`,
-  and `a_i = c + (-1)^i C(n-k-i, k-i)`, `c = (k-2)/(n-k)·C(n-k,k)`:
-  `0 ≥ a_0 X_0 + a_1 X_1 + a_2 X_2 - c|F|`.
-  Moreover `Q = b_0 X_0 + b_1 X_1 + b_2 X_2` with
-  `b_0 = C(k,2)C(n-2,2)C(n-2,k-2)`, `b_1 = -(k-1)(n-3)C(n-3,k-2)`, `b_2 = C(n-4,k-2)`.
-  Since `a_1 < 0 < b_0`, `b_2 - b_1 a_2 / a_1 ≤ 0` (paper's claim 2, even `i` case, valid
-  for all `n ≥ 2k+1`), eliminating `X_1` by subtracting `(b_1/a_1)` times the first
-  inequality from the second yields a quadratic in `|F|` that — together with EKR
-  (`|F| ≤ C(n-1,k-1)`, milestone M2) — contradicts `δ₂(F) > λ`.
+With (1)+(2) and `X_0 = ‖h_0‖² = #F²/C(n,k)`: since `a_1 < 0` and `b_1 < 0`, subtracting
+`(b_1/a_1)` times (1) from (2) kills `X_1`.  The coefficient of `X_0` becomes
+`b_0·n(k-2)/(k(n-2)) > 0` and — for the *even* index `i = 2`, using only `n ≥ 2k+1` —
+the coefficient of `X_2` is `≤ 0`; this is the paper's remark that the `2`-degree theorem
+needs no Lemma A.3.  Dropping `X_2` leaves a quadratic in `#F` which, combined with
+`#F > λ·C(n,2)/C(k,2)` (from `degree_lower_bound`, strict because `δ₂ > λ`) and the EKR
+bound `#F ≤ C(n-1,k-1)` (milestone `M2`), is contradictory — for `d = 2` the paper's
+general threshold `n ≥ 2k + 2d - 3` sharpens to `n ≥ 2k + 1`, which is exactly the
+hypothesis of `M3_BaseCaseD2Prop`.
 
-The missing ingredient in Lean is exactly the Kneser/Johnson spectral data (`E_i`,
-their eigenvalues, `X_0 = |F|²/C(n,k)`, and the identity `Q = b_0X_0 + b_1X_1 + b_2X_2`);
-no part of it exists in Mathlib. See the report accompanying this file.
+**Work needed to close it** (in order of decreasing size): (a) the Johnson-scheme /
+Kneser eigenspace decomposition (`E_i`, orthogonality, eigenvalues, `F_i` = star span) —
+none of it is in Mathlib; (b) the eigenvalue computation for `W_{i,k}ᵀ W_{i,k}` on `E_j`
+(Lemma A.1); (c) the resulting identity `Q = b_0X_0 + b_1X_1 + b_2X_2`; (d) EKR
+(`M2_KneserIndependenceProp`, still open) — or, for `d = 2` only, the `d = 1` Huang–Zhao
+bound; (e) the rational-arithmetic assembly of the paper's final quadratic comparison.
 -/
 
 namespace T0EKR.Proofs
