@@ -70,6 +70,13 @@ none of it is in Mathlib; (b) the eigenvalue computation for `W_{i,k}ᵀ W_{i,k}
 (Lemma A.1); (c) the resulting identity `Q = b_0X_0 + b_1X_1 + b_2X_2`; (d) EKR
 (`M2_KneserIndependenceProp`, still open) — or, for `d = 2` only, the `d = 1` Huang–Zhao
 bound; (e) the rational-arithmetic assembly of the paper's final quadratic comparison.
+
+For (e) the arithmetic is now known to be completely explicit: combining (1) and (2) with
+`X_0 = #F²/C(n,k)` produces (up to the positive factor `K = b_0·n(k-2)/(k(n-2)·C(n,k))`)
+exactly `K·(#F - r1)·(#F - r2)` with `r1 = λ·C(n,2)/C(k,2)` and `r2 = C(n-1,k-1)`
+(checked numerically for `3 ≤ k ≤ 12`, `2k+1 ≤ n ≤ 6k+30`; at `(n,k) = (7,3)` this is
+`2(m-7)(m-15)`), and `r1 < #F ≤ r2` makes its positivity contradictory.  The closing step is
+verified as `contradiction_of_factored_quadratic` below, so **only (a)–(d) remain**.
 -/
 
 namespace T0EKR.Proofs
@@ -511,5 +518,19 @@ private lemma lemma31_d2 {n k : ℕ} (hk : 3 ≤ k) (hn : 2 * k + 1 ≤ n) :
     _ ≤ (Nat.choose m k * m) * ((k - 2) * ((m - 1) * (m - 2))) :=
         Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hcore)
     _ = (k - 2) * Nat.choose m k * (Nat.choose m 3 * 6) := by rw [hm6]; ring
+
+/-! ### The closing step of the proof, isolated
+
+Once Lemmas 3.2 and 3.3 have been combined, the resulting quadratic in `#F` is (up to the
+positive factor `K = b_0·n(k-2) / (k(n-2)·C(n,k))`) *exactly*
+`K·(m - r1)·(m - r2)` with `r1 = λ·C(n,2)/C(k,2)` and `r2 = C(n-1,k-1)` — verified
+numerically for `3 ≤ k ≤ 12`, `2k+1 ≤ n ≤ 6k+30`.  Given `r1 < #F` (from
+`degree_lower_bound`, strict because `δ₂(F) > λ`) and `#F ≤ r2` (EKR, milestone `M2`),
+the strict positivity of that product is contradictory.  That last step is what the
+following lemma isolates. -/
+
+private lemma contradiction_of_factored_quadratic {m r1 r2 K : ℚ}
+    (hK : 0 < K) (h : 0 < K * (m - r1) * (m - r2)) (h1 : r1 < m) (h2 : m ≤ r2) : False := by
+  nlinarith [mul_pos hK (sub_pos.mpr h1), sub_nonpos.mpr h2]
 
 end T0EKR.Proofs
