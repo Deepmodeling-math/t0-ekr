@@ -1,0 +1,292 @@
+import Mathlib.Tactic
+import Mathlib.Data.Rat.Lemmas
+import Mathlib.Data.Nat.Factorial.Basic
+import Mathlib.Data.Nat.Choose.Basic
+import T0EKR.Spec
+
+/-!
+# `T0EKR.Proofs.M3_LemmaA3` — Huang–Zhang Lemma A.3 (claim 2), complete arithmetic
+
+This file formalizes **Lemma A.3** of Huang–Zhang, *On a `d`-degree Erdős–Ko–Rado Theorem*
+(arXiv:2407.14091v1, Appendix A), the technical inequality that is the *only* place in the proof
+of Theorem 1.1 where the hypothesis `n ≥ 2k + 2d - 3` (rather than `2k + 1`) is really used.
+
+Statement (`k > d ≥ i ≥ 3`, `n ≥ 2k + 2d - 3`), with `(x)_t = x(x-1)⋯(x-t+1)` the falling
+factorial (`Nat.descFactorial`):
+
+```
+S_i(n) = (k-1)_{i-1} / (n-k-1)_{i-1},
+T_i(n) = [(d-1)_{i-1}]² (n-k-1)_{i-1} / ([(n-d-1)_{i-1}]² (k-1)_{i-1}),
+k·S_i(n) - d·T_i(n) ≤ k - d.
+```
+
+The paper's proof structure (formalized here):
+
+1. **Monotonicity in `n`.**  Writing ratios as `S_i(n+1)/S_i(n) = (n-k-i+1)/(n-k)` and
+   `T_i(n+1)/T_i(n) = ((n-k)/(n-k-i+1))·((n-d-i+1)/(n-d))²`, the inequality
+   `T_i(n+1)/T_i(n) ≥ S_i(n+1)/S_i(n)` is equivalent (after clearing denominators) to
+   `(n-k-1)_m (n-d)_m ≤ (n-k)_m (n-d-1)_m` with `m = i-1`, whose true content is `(k-d)(i-1) ≥ 0`.
+   Hence `n ↦ k·S_i(n) - d·T_i(n)` is non-increasing and `n₀ = 2k+2d-3` is the base case.
+2. **Reduction to `i = 3` on the base case.**  At `n₀` the value `k·S_i - d·T_i` is non-increasing
+   in `i`, so it suffices to check `i = 3`.
+3. **`i = 3`.**  The paper's chain of elementary identities/inequalities plus the terminal cubic
+   `(4d-12)k³ + (4d²-30d+66)k² - (2d³+3d²-53d+114)k + (6d³-15d²-15d+60) ≥ 0`.
+
+Everything in this file is `private`: no milestone binding is claimed and nothing is exported.
+-/
+
+namespace T0EKR.Proofs
+
+/-! ## 0. Factorial helper -/
+
+/-- Factor the *first* factor out of a descending factorial:
+`n.descFactorial (k+1) = n * (n-1).descFactorial k`. -/
+private theorem df_succ_head (n k : ℕ) :
+    n.descFactorial (k + 1) = n * (n - 1).descFactorial k := by
+  cases n with
+  | zero => rw [Nat.zero_descFactorial_succ]; simp
+  | succ n => rw [Nat.succ_descFactorial_succ]; simp
+
+/-! ## 1. The quantities `S_i`, `T_i` and the target -/
+
+/-- `S_i(n) = (k-1)_{i-1} / (n-k-1)_{i-1}` (does not depend on `d`). -/
+private def hzS (k i n : ℕ) : ℚ :=
+  (((k - 1).descFactorial (i - 1) : ℕ) : ℚ) / (((n - k - 1).descFactorial (i - 1) : ℕ) : ℚ)
+
+/-- `T_i(n) = [(d-1)_{i-1}]² (n-k-1)_{i-1} / ([(n-d-1)_{i-1}]² (k-1)_{i-1})`. -/
+private def hzT (k d i n : ℕ) : ℚ :=
+  ((((d - 1).descFactorial (i - 1) : ℕ) : ℚ) ^ 2
+      * (((n - k - 1).descFactorial (i - 1) : ℕ) : ℚ))
+    / ((((n - d - 1).descFactorial (i - 1) : ℕ) : ℚ) ^ 2
+      * (((k - 1).descFactorial (i - 1) : ℕ) : ℚ))
+
+/-- `k·S_i(n) - d·T_i(n)`. -/
+private def hzf (k d i n : ℕ) : ℚ :=
+  (k : ℚ) * hzS k i n - (d : ℚ) * hzT k d i n
+
+/-! ## 2. Step ①: monotonicity in `n`
+
+The clean content of the ratio comparison is `(k-d)(i-1) ≥ 0`, i.e. the pointwise product
+inequality `(n-k-1)_m (n-d)_m ≤ (n-k)_m (n-d-1)_m` (`m = i-1`). -/
+
+/-- Pointwise (term-by-term over the falling factorials) comparison of ratios:
+`(n-k-1)_m · (n-d)_m ≤ (n-k)_m · (n-d-1)_m` for `d < k`.
+
+Each factor satisfies `(n-k-1-j)(n-d-j) ≤ (n-k-j)(n-d-1-j)`, because with
+`x = n-k-1-j ≤ y = n-d-1-j` one has `x(y+1) ≤ (x+1)y`. -/
+private theorem hz_A3_ratio_core {k d n m : ℕ} (hdk : d < k) (hm : m ≤ n - k - 1) :
+    (n - k - 1).descFactorial m * (n - d).descFactorial m
+      ≤ (n - k).descFactorial m * (n - d - 1).descFactorial m := by
+  rw [Nat.descFactorial_eq_prod_range, Nat.descFactorial_eq_prod_range,
+    Nat.descFactorial_eq_prod_range, Nat.descFactorial_eq_prod_range,
+    ← Finset.prod_mul_distrib, ← Finset.prod_mul_distrib]
+  refine Finset.prod_le_prod (fun j hj => ?_)
+  have hj' : j < m := Finset.mem_range.1 hj
+  have h1 : n - k - j = (n - k - 1 - j) + 1 := by omega
+  have h2 : n - d - j = (n - d - 1 - j) + 1 := by omega
+  have hxy : n - k - 1 - j ≤ n - d - 1 - j := by omega
+  rw [h1, h2]
+  nlinarith [hxy]
+
+/-- Positivity of the four cast falling factorials appearing below. -/
+private theorem hz_cast_pos {a b : ℕ} (h : b ≤ a) :
+    (0 : ℚ) < ((a.descFactorial b : ℕ) : ℚ) := by
+  have h' : 0 < a.descFactorial b := Nat.descFactorial_pos.mpr h
+  exact_mod_cast h'
+
+/-- The ratio comparison `T_i(n+1)/T_i(n) ≥ S_i(n+1)/S_i(n)`, in the division-free
+cross-multiplied form `T_i(n)·S_i(n+1) ≤ S_i(n)·T_i(n+1)`. -/
+private theorem hz_A3_ratio {k d i n : ℕ} (hi : 3 ≤ i) (hid : i ≤ d) (hdk : d < k)
+    (hn : 2 * k + 2 * d - 3 ≤ n) :
+    hzT k d i n * hzS k i (n + 1) ≤ hzS k i n * hzT k d i (n + 1) := by
+  have hmb : i - 1 ≤ n - k - 1 := by omega
+  have hcore : (n - k - 1).descFactorial (i - 1) * (n - d).descFactorial (i - 1)
+      ≤ (n - k).descFactorial (i - 1) * (n - d - 1).descFactorial (i - 1) :=
+    hz_A3_ratio_core hdk hmb
+  have hsq : ((((n - k - 1).descFactorial (i - 1) : ℕ) : ℚ)
+        * (((n - d).descFactorial (i - 1) : ℕ) : ℚ)) ^ 2
+      ≤ ((((n - k).descFactorial (i - 1) : ℕ) : ℚ)
+        * (((n - d - 1).descFactorial (i - 1) : ℕ) : ℚ)) ^ 2 := by
+    have h := Nat.pow_le_pow_left hcore 2
+    exact_mod_cast h
+  have hA0 : (((k - 1).descFactorial (i - 1) : ℕ) : ℚ) ≠ 0 :=
+    ne_of_gt (hz_cast_pos (by omega : i - 1 ≤ k - 1))
+  have hB0 : (((n - k - 1).descFactorial (i - 1) : ℕ) : ℚ) ≠ 0 :=
+    ne_of_gt (hz_cast_pos hmb)
+  have hB'0 : (((n - k).descFactorial (i - 1) : ℕ) : ℚ) ≠ 0 :=
+    ne_of_gt (hz_cast_pos (by omega : i - 1 ≤ n - k))
+  have hC0 : (((d - 1).descFactorial (i - 1) : ℕ) : ℚ) ≠ 0 :=
+    ne_of_gt (hz_cast_pos (by omega : i - 1 ≤ d - 1))
+  have hE0 : (((n - d - 1).descFactorial (i - 1) : ℕ) : ℚ) ≠ 0 :=
+    ne_of_gt (hz_cast_pos (by omega : i - 1 ≤ n - d - 1))
+  have hE'0 : (((n - d).descFactorial (i - 1) : ℕ) : ℚ) ≠ 0 :=
+    ne_of_gt (hz_cast_pos (by omega : i - 1 ≤ n - d))
+  simp only [hzS, hzT, show (n + 1) - k - 1 = n - k by omega,
+    show (n + 1) - d - 1 = n - d by omega]
+  field_simp
+  nlinarith [hsq]
+
+/-- `S_i(n+1) ≤ S_i(n)` (falling-factorial denominators increase with `n`). -/
+private theorem hz_A3_S_le {k d i n : ℕ} (hi : 3 ≤ i) (hid : i ≤ d) (hdk : d < k)
+    (hn : 2 * k + 2 * d - 3 ≤ n) :
+    hzS k i (n + 1) ≤ hzS k i n := by
+  have hmb : i - 1 ≤ n - k - 1 := by omega
+  have hApos := hz_cast_pos (by omega : i - 1 ≤ k - 1)
+  have hBle : (((n - k - 1).descFactorial (i - 1) : ℕ) : ℚ)
+      ≤ (((n - k).descFactorial (i - 1) : ℕ) : ℚ) := by
+    have h : (n - k - 1).descFactorial (i - 1) ≤ (n - k).descFactorial (i - 1) :=
+      Nat.descFactorial_le (i - 1) (by omega)
+    exact_mod_cast h
+  have hBpos := hz_cast_pos hmb
+  have hB'pos := hz_cast_pos (by omega : i - 1 ≤ n - k)
+  simp only [hzS, show (n + 1) - k - 1 = n - k by omega]
+  rw [le_div_iff₀ hBpos, div_mul_eq_mul_div, div_le_iff₀ hB'pos]
+  exact mul_le_mul_of_nonneg_left hBle hApos.le
+
+/-- `T_i(n) ≤ S_i(n)`; consequently `k·S_i(n) - d·T_i(n) ≥ 0`. -/
+private theorem hz_A3_T_le_S {k d i n : ℕ} (hi : 3 ≤ i) (hid : i ≤ d) (hdk : d < k)
+    (hn : 2 * k + 2 * d - 3 ≤ n) :
+    hzT k d i n ≤ hzS k i n := by
+  have hcore : (d - 1).descFactorial (i - 1) * (n - k - 1).descFactorial (i - 1)
+      ≤ (k - 1).descFactorial (i - 1) * (n - d - 1).descFactorial (i - 1) :=
+    Nat.mul_le_mul (Nat.descFactorial_le (i - 1) (by omega))
+      (Nat.descFactorial_le (i - 1) (by omega))
+  have hsq : ((((d - 1).descFactorial (i - 1) : ℕ) : ℚ)
+        * (((n - k - 1).descFactorial (i - 1) : ℕ) : ℚ)) ^ 2
+      ≤ ((((k - 1).descFactorial (i - 1) : ℕ) : ℚ)
+        * (((n - d - 1).descFactorial (i - 1) : ℕ) : ℚ)) ^ 2 := by
+    have h := Nat.pow_le_pow_left hcore 2
+    exact_mod_cast h
+  have hA0 : (((k - 1).descFactorial (i - 1) : ℕ) : ℚ) ≠ 0 :=
+    ne_of_gt (hz_cast_pos (by omega : i - 1 ≤ k - 1))
+  have hB0 : (((n - k - 1).descFactorial (i - 1) : ℕ) : ℚ) ≠ 0 :=
+    ne_of_gt (hz_cast_pos (by omega : i - 1 ≤ n - k - 1))
+  have hC0 : (((d - 1).descFactorial (i - 1) : ℕ) : ℚ) ≠ 0 :=
+    ne_of_gt (hz_cast_pos (by omega : i - 1 ≤ d - 1))
+  have hE0 : (((n - d - 1).descFactorial (i - 1) : ℕ) : ℚ) ≠ 0 :=
+    ne_of_gt (hz_cast_pos (by omega : i - 1 ≤ n - d - 1))
+  simp only [hzS, hzT]
+  field_simp
+  nlinarith [hsq]
+
+/-- **Step ①**: `n ↦ k·S_i(n) - d·T_i(n)` is non-increasing. -/
+private theorem hz_A3_step {k d i n : ℕ} (hi : 3 ≤ i) (hid : i ≤ d) (hdk : d < k)
+    (hn : 2 * k + 2 * d - 3 ≤ n) :
+    hzf k d i (n + 1) ≤ hzf k d i n := by
+  have hratio := hz_A3_ratio hi hid hdk hn
+  have hSle := hz_A3_S_le hi hid hdk hn
+  have hTS := hz_A3_T_le_S hi hid hdk hn
+  have hSpos : 0 < hzS k i n := by
+    simp only [hzS]
+    exact div_pos (hz_cast_pos (by omega : i - 1 ≤ k - 1))
+      (hz_cast_pos (by omega : i - 1 ≤ n - k - 1))
+  have hfnonneg : 0 ≤ hzf k d i n := by
+    have hdnn : (0 : ℚ) ≤ (d : ℚ) := by positivity
+    have h := mul_le_mul_of_nonneg_left hTS hdnn
+    have hkd : ((d : ℚ) ≤ (k : ℚ)) := by exact_mod_cast (le_of_lt hdk)
+    simp only [hzf]
+    nlinarith [h, hSpos]
+  have h1 : hzf k d i (n + 1) * hzS k i n ≤ hzf k d i n * hzS k i n := by
+    have h2 : hzf k d i (n + 1) * hzS k i n ≤ hzf k d i n * hzS k i (n + 1) := by
+      simp only [hzf]
+      nlinarith [hratio, show (0 : ℚ) ≤ (d : ℚ) by positivity]
+    have h3 : hzf k d i n * hzS k i (n + 1) ≤ hzf k d i n * hzS k i n :=
+      mul_le_mul_of_nonneg_left hSle hfnonneg
+    linarith
+  exact le_of_mul_le_mul_right h1 hSpos
+
+/-! ## 3. Step ③: the base case at `i = 3`
+
+At `n₀ = 2k+2d-3` the paper's reduction is
+```
+d(α₃-β₃)(1+β₃/α₃) ≤ (k-d)(1-α₃)
+```
+with `α₃ = (k-1)(k-2)/((k+2d-4)(k+2d-5))`, `β₃ = (d-1)(d-2)/((2k+d-4)(2k+d-5))`; bounding
+`1+β₃/α₃ ≤ (2k-4)/(k-1)` and using the two elementary identities
+`(k-1)(k-2)(n-d-1)(n-d-2) - (d-1)(d-2)(n-k-1)(n-k-2) = (k-d)(n-3)((k+d-3)n-2dk+4)`
+and `(n-k-1)(n-k-2) - (k-1)(k-2) = (n-3)(n-2k)`, it becomes
+```
+d(2k-4)((k+d-3)n-2dk+4) ≤ (n-2k)(k-1)(n-d-1)(n-d-2)   at n = 2k+2d-3,
+```
+which is the terminal cubic of Lemma A.3. -/
+
+private theorem df_two (n : ℕ) : n.descFactorial 2 = n * (n - 1) := by
+  cases n with
+  | zero => rw [Nat.zero_descFactorial_succ]
+  | succ m => rw [Nat.succ_descFactorial_succ, Nat.descFactorial_one]; simp
+
+/-- The terminal polynomial inequality of Lemma A.3, over `ℚ`. -/
+private theorem hz_A3_poly {k d : ℚ} (hd : 3 ≤ d) (hk : d + 1 ≤ k) :
+    0 ≤ (4 * d - 12) * k ^ 3 + (4 * d ^ 2 - 30 * d + 66) * k ^ 2
+        - (2 * d ^ 3 + 3 * d ^ 2 - 53 * d + 114) * k + (6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60) := by
+  have hfacA : 6 * d ^ 3 - 33 * d ^ 2 + 69 * d - 60
+      = (d - 3) * (6 * d ^ 2 - 15 * d + 24) + 12 := by ring
+  have hfacB : 6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60
+      = (d - 3) * (6 * d ^ 2 + 3 * d - 6) + 42 := by ring
+  have hsq1 : (0 : ℚ) ≤ 6 * d ^ 2 - 15 * d + 24 := by nlinarith [sq_nonneg (12 * d - 15)]
+  have hsq2 : (0 : ℚ) ≤ 6 * d ^ 2 + 3 * d - 6 := by nlinarith [sq_nonneg (6 * d + 1), hd]
+  have hA : (0 : ℚ) ≤ 6 * d ^ 3 - 33 * d ^ 2 + 69 * d - 60 := by
+    rw [hfacA]
+    have := mul_nonneg (show (0 : ℚ) ≤ d - 3 by linarith) hsq1
+    linarith
+  have hB : (0 : ℚ) ≤ 6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60 := by
+    rw [hfacB]
+    have := mul_nonneg (show (0 : ℚ) ≤ d - 3 by linarith) hsq2
+    linarith
+  have h1 : (0 : ℚ) ≤ 4 * d - 12 := by linarith
+  have h2 : (0 : ℚ) ≤ 4 * d ^ 2 - 30 * d + 66 := by nlinarith [sq_nonneg (8 * d - 30)]
+  have hk0 : (0 : ℚ) ≤ k := by linarith
+  have hmul1 : (d + 1) * k ^ 2 ≤ k ^ 3 := by
+    have : (0 : ℚ) ≤ k ^ 2 * (k - (d + 1)) := mul_nonneg (sq_nonneg k) (by linarith)
+    nlinarith [this]
+  have hmul2 : (d + 1) * k ≤ k ^ 2 := by
+    have : (0 : ℚ) ≤ k * (k - (d + 1)) := mul_nonneg hk0 (by linarith)
+    nlinarith [this]
+  have hstep1 : (4 * d - 12) * ((d + 1) * k ^ 2) ≤ (4 * d - 12) * k ^ 3 :=
+    mul_le_mul_of_nonneg_left hmul1 h1
+  have hstep2 : (4 * d ^ 2 - 30 * d + 66) * ((d + 1) * k) ≤ (4 * d ^ 2 - 30 * d + 66) * k ^ 2 :=
+    mul_le_mul_of_nonneg_left hmul2 h2
+  have hstep3 : (4 * d - 12) * ((d + 1) * ((d + 1) * k)) ≤ (4 * d - 12) * ((d + 1) * k ^ 2) :=
+    mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left hmul2 (by linarith : (0 : ℚ) ≤ d + 1)) h1
+  have hred : (4 * d - 12) * k ^ 3 + (4 * d ^ 2 - 30 * d + 66) * k ^ 2
+        - (2 * d ^ 3 + 3 * d ^ 2 - 53 * d + 114) * k + (6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60)
+      ≥ (6 * d ^ 3 - 33 * d ^ 2 + 69 * d - 60) * k + (6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60) := by
+    nlinarith [hstep1, hstep2, hstep3]
+  have : (0 : ℚ) ≤ (6 * d ^ 3 - 33 * d ^ 2 + 69 * d - 60) * k + (6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60) := by
+    have := mul_nonneg hA hk0
+    linarith
+  linarith
+
+/-- Evaluate `k·S₃ - d·T₃` at `n = 2k+2d-3` in closed form. -/
+private theorem hz_A3_eval3 (k d : ℕ) :
+    hzf k d 3 (2 * k + 2 * d - 3)
+      = (k : ℚ) * ((((k - 1) * (k - 2) : ℕ) : ℚ) / (((k + 2 * d - 4) * (k + 2 * d - 5) : ℕ) : ℚ))
+        - (d : ℚ) * ((((((d - 1) * (d - 2) : ℕ) : ℚ)) ^ 2
+              * (((k + 2 * d - 4) * (k + 2 * d - 5) : ℕ) : ℚ))
+            / (((((2 * k + d - 4) * (2 * k + d - 5) : ℕ) : ℚ)) ^ 2
+              * (((k - 1) * (k - 2) : ℕ) : ℚ))) := by
+  have hA : ((k - 1).descFactorial 2) = (k - 1) * (k - 2) := df_two (k - 1)
+  have hB : (((2 * k + 2 * d - 3) - k - 1).descFactorial 2) = (k + 2 * d - 4) * (k + 2 * d - 5) := by
+    rw [df_two, show (2 * k + 2 * d - 3) - k - 1 = k + 2 * d - 4 by omega,
+      show (k + 2 * d - 4) - 1 = k + 2 * d - 5 by omega]
+  have hC : ((d - 1).descFactorial 2) = (d - 1) * (d - 2) := df_two (d - 1)
+  have hE : (((2 * k + 2 * d - 3) - d - 1).descFactorial 2) = (2 * k + d - 4) * (2 * k + d - 5) := by
+    rw [df_two, show (2 * k + 2 * d - 3) - d - 1 = 2 * k + d - 4 by omega,
+      show (2 * k + d - 4) - 1 = 2 * k + d - 5 by omega]
+  simp only [hzf, hzS, hzT, Nat.reduceSub, hA, hB, hC, hE]
+
+/-- The terminal reduction of Lemma A.3 at `i = 3`: the cubic being non-negative is exactly the
+inequality `d(2k-4)((k+d-3)n-2dk+4) ≤ (n-2k)(k-1)(n-d-1)(n-d-2)` at `n = 2k+2d-3`. -/
+private theorem hz_A3_i3_reduced {k d : ℚ} (hd : 3 ≤ d) (hk : d + 1 ≤ k) :
+    d * (2 * k - 4) * ((k + d - 3) * (2 * k + 2 * d - 3) - 2 * d * k + 4)
+      ≤ (2 * d - 3) * (k - 1) * (2 * k + d - 4) * (2 * k + d - 5) := by
+  have hpoly := hz_A3_poly hd hk
+  have hid : (2 * d - 3) * (k - 1) * (2 * k + d - 4) * (2 * k + d - 5)
+        - d * (2 * k - 4) * ((k + d - 3) * (2 * k + 2 * d - 3) - 2 * d * k + 4)
+      = (4 * d - 12) * k ^ 3 + (4 * d ^ 2 - 30 * d + 66) * k ^ 2
+        - (2 * d ^ 3 + 3 * d ^ 2 - 53 * d + 114) * k + (6 * d ^ 3 - 15 * d ^ 2 - 15 * d + 60) := by
+    ring
+  linarith [hpoly, hid]
+
+end T0EKR.Proofs
+
