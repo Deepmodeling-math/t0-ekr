@@ -460,6 +460,46 @@ private theorem kneserLM_starFun_mem {n k i : ℕ} {S : Finset (Fin n)} (hS : S.
   rw [Finset.mem_powerset] at hR
   exact (Finset.card_le_card hR).trans hS
 
+/-- **The scalar statement, modulo the previous layer** (the final form of blueprint §3.1 item 2).
+For `|S| ≤ k` the difference between `A u_S` and the scalar multiple
+`(−1)^{|S|} C(n−k−|S|, k−|S|) · u_S` is a combination of the `u_R` with `R ⊊ S`, hence lies in
+`V (|S| − 1)`.  So `A` acts on the quotient `V i / V (i−1)` by the scalar
+`(−1)^i C(n−k−i, k−i)`, which is exactly the eigenvalue statement of blueprint §0. -/
+private theorem kneserOp_starFun_sub_smul_mem {n k : ℕ} {S : Finset (Fin n)} (hSk : S.card ≤ k) :
+    kneserOp n k (starFun n k S)
+        - (((-1 : ℚ) ^ S.card) * (Nat.choose (n - k - S.card) (k - S.card) : ℚ)) •
+            starFun n k S
+      ∈ starFiltration n k (S.card - 1) := by
+  rw [kneserOp_starFun hSk]
+  have hsingle : S.powerset.filter (fun R => R = S) = {S} := by
+    ext R
+    simp only [Finset.mem_filter, Finset.mem_powerset, Finset.mem_singleton]
+    constructor
+    · rintro ⟨_, rfl⟩
+      rfl
+    · rintro rfl
+      exact ⟨fun _ hx => hx, rfl⟩
+  have hsplit : (∑ R ∈ S.powerset,
+        ((Nat.choose (n - k - S.card) (k - S.card) : ℚ) * (-1 : ℚ) ^ R.card) •
+          starFun n k R)
+      = (((-1 : ℚ) ^ S.card) * (Nat.choose (n - k - S.card) (k - S.card) : ℚ)) •
+          starFun n k S
+        + ∑ R ∈ S.powerset.filter (fun R => R ≠ S),
+            ((Nat.choose (n - k - S.card) (k - S.card) : ℚ) * (-1 : ℚ) ^ R.card) •
+              starFun n k R := by
+    rw [← Finset.sum_filter_add_sum_filter_not S.powerset (fun R => R = S)]
+    rw [hsingle]
+    simp only [Finset.sum_singleton]
+    rw [mul_comm]
+  rw [hsplit, add_sub_cancel_left]
+  refine Submodule.sum_mem _ fun R hR => Submodule.smul_mem _ _ ?_
+  refine starFun_mem_filtration ?_
+  rw [Finset.mem_filter, Finset.mem_powerset] at hR
+  have hle : R.card ≤ S.card := Finset.card_le_card hR.1
+  have hne : R.card ≠ S.card :=
+    fun hc => hR.2 (Finset.eq_of_subset_of_card_le hR.1 (by omega))
+  omega
+
 /-! ## 5. Gap note (NOT proved here)
 
 * **Equality of the two filtrations.**  `starFiltration n k i` is `span{u_S : |S| ≤ i}`, while the
@@ -468,12 +508,11 @@ private theorem kneserLM_starFun_mem {n k i : ℕ} {S : Finset (Fin n)} (hS : S.
   division by those (nonzero) binomials needs `0 < C(k−1,i−1)`.  TODO:
   `starFiltration n k i = Submodule.span ℚ (Set.range (fun S : {S // S.card = i} => starFun n k S.1))`
   for `i ≤ k`.  Bookkeeping, not mathematics.
-* **The scalar statement modulo the previous layer.**  Sharpening §4 into
-  `A u_S − (−1)^{|S|} C(n−k−|S|, k−|S|) • u_S ∈ V (|S| − 1)` for `|S| = i` is pure `Finset`
-  bookkeeping from `kneserOp_starFun`: split `S.powerset` into `{S}` and the proper subsets and use
-  `Nat.choose (n−k−i) (k−i) = Nat.choose (n−k−S.card) (k−S.card)`.  TODO with the exact statement:
-  `kneserOp n k (starFun n k S) − ((-1 : ℚ) ^ S.card * (Nat.choose (n − k − S.card) (k − S.card) : ℚ)) • starFun n k S ∈ starFiltration n k (S.card − 1)`
-  for `S.card ≤ k`.
+* **The scalar statement modulo the previous layer** is DONE: see
+  `kneserOp_starFun_sub_smul_mem` in §4 (it is the §5 item listed by the previous wave as a TODO).
+  What is still missing to state it in the blueprint's own words is only the identification
+  `V i = span{u_S : |S| = i}` (the previous bullet), i.e. `A` on `F_i/F_{i−1}` rather than on
+  `V i/V (i−1)`.
 * **Not attempted here:** Lemma A.1 (eigenvalues of `W_{i,k}^T W_{i,k}` on `E_j`) and Lemma A.2
   (the binomial identity `Σ (−1)^i C(k−i,d−i)² ⋯`), i.e. blueprint §3.1 items 3–4, and hence the
   numerical `‖h_j‖²` form of Lemmas 3.2/3.3.  With the engine identity, `E_i` can alternatively be
