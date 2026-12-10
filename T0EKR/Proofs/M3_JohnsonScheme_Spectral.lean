@@ -460,6 +460,14 @@ private theorem kneserLM_starFun_mem {n k i : ℕ} {S : Finset (Fin n)} (hS : S.
   rw [Finset.mem_powerset] at hR
   exact (Finset.card_le_card hR).trans hS
 
+/-- **`A`-invariance in span form**: every element of `V i` is mapped into `V i` by `A`
+(the `≤` statement of blueprint §3.1 item 2). -/
+private theorem kneserLM_filtration_le {n k i : ℕ} (hik : i ≤ k) :
+    starFiltration n k i ≤ (starFiltration n k i).comap (kneserLM n k) := by
+  refine Submodule.span_le.mpr ?_
+  rintro _ ⟨⟨S, hS⟩, rfl⟩
+  exact Submodule.mem_comap.mpr (kneserLM_starFun_mem hS hik)
+
 /-- **The scalar statement, modulo the previous layer** (the final form of blueprint §3.1 item 2).
 For `|S| ≤ k` the difference between `A u_S` and the scalar multiple
 `(−1)^{|S|} C(n−k−|S|, k−|S|) · u_S` is a combination of the `u_R` with `R ⊊ S`, hence lies in
