@@ -452,4 +452,46 @@ private lemma exists_mem_notMem_of_high_degree {n k lam : ℕ} {F : Finset (Fins
   have := hdeg t htU
   omega
 
+/-! ### Huang–Zhang Lemma 3.1 in the case `d = 2`
+
+The spectral input (Lemma 3.2) needs the comparison
+`C(n-k-d-1, k-d-1) ≤ ((k-d)/(n-k))·C(n-k,k)`; for `d = 2` we verify it here, stated
+without division.  (Equality holds exactly for `n = 2k + 1`, which is the sharpness
+boundary `T0-REG-2`.) -/
+
+/-- `C(x,3)·6 = x(x-1)(x-2)`. -/
+private lemma choose_three_mul_six (x : ℕ) : Nat.choose x 3 * 6 = x * (x - 1) * (x - 2) := by
+  have h1 : Nat.choose x 3 * 3 = Nat.choose x 2 * (x - 2) := Nat.choose_succ_right_eq x 2
+  have h2 : Nat.choose x 2 * 2 = Nat.choose x 1 * (x - 1) := Nat.choose_succ_right_eq x 1
+  calc Nat.choose x 3 * 6 = Nat.choose x 3 * 3 * 2 := by ring
+    _ = Nat.choose x 2 * (x - 2) * 2 := by rw [h1]
+    _ = Nat.choose x 2 * 2 * (x - 2) := by ring
+    _ = Nat.choose x 1 * (x - 1) * (x - 2) := by rw [h2]
+    _ = x * (x - 1) * (x - 2) := by rw [Nat.choose_one_right]
+
+/-- **Huang–Zhang Lemma 3.1 for `d = 2`** (`n ≥ 2k+1`, `k ≥ 3`):
+`C(n-k-3, k-3)·(n-k) ≤ (k-2)·C(n-k,k)`, i.e. `C(n-k-3,k-3) ≤ ((k-2)/(n-k))·C(n-k,k)`. -/
+private lemma lemma31_d2 {n k : ℕ} (hk : 3 ≤ k) (hn : 2 * k + 1 ≤ n) :
+    Nat.choose (n - k - 3) (k - 3) * (n - k) ≤ (k - 2) * Nat.choose (n - k) k := by
+  set m := n - k with hm
+  have hmk : k ≤ m := by omega
+  have hm3 : 3 ≤ m := by omega
+  have hcore : k * (k - 1) ≤ (m - 1) * (m - 2) := Nat.mul_le_mul (by omega) (by omega)
+  have hkey : Nat.choose (m - 3) (k - 3) * Nat.choose m 3 = Nat.choose m k * Nat.choose k 3 := by
+    rw [mul_comm, Nat.choose_mul (n := m) (k := k) (s := 3) hk]
+  have hk6 := choose_three_mul_six k
+  have hm6 := choose_three_mul_six m
+  have hpos6 : 0 < Nat.choose m 3 * 6 :=
+    Nat.mul_pos (Nat.choose_pos hm3) (by norm_num)
+  apply Nat.le_of_mul_le_mul_right _ hpos6
+  calc Nat.choose (m - 3) (k - 3) * m * (Nat.choose m 3 * 6)
+      = (Nat.choose (m - 3) (k - 3) * Nat.choose m 3) * (m * 6) := by ring
+    _ = (Nat.choose m k * Nat.choose k 3) * (m * 6) := by rw [hkey]
+    _ = Nat.choose m k * (Nat.choose k 3 * 6) * m := by ring
+    _ = Nat.choose m k * (k * (k - 1) * (k - 2)) * m := by rw [hk6]
+    _ = (Nat.choose m k * m) * ((k - 2) * (k * (k - 1))) := by ring
+    _ ≤ (Nat.choose m k * m) * ((k - 2) * ((m - 1) * (m - 2))) :=
+        Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hcore)
+    _ = (k - 2) * Nat.choose m k * (Nat.choose m 3 * 6) := by rw [hm6]; ring
+
 end T0EKR.Proofs
