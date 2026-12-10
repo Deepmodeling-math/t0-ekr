@@ -7,6 +7,7 @@ import Mathlib.Data.Fintype.Fin
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
 import Mathlib.Algebra.BigOperators.Group.Finset.Piecewise
+import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
@@ -142,5 +143,267 @@ private lemma degree_lower_bound {n k : ℕ} {F : Finset (Finset (Fin n))} {lam 
         rw [Finset.sum_const, Nat.nsmul_eq_mul, mul_comm]
     _ ≤ ∑ D ∈ T0EKR.uniformSubsets n 2, T0EKR.subsetDegree F D :=
         Finset.sum_le_sum (fun D hD => by have := hdeg D hD; omega)
+
+/-! ### Counting ordered pairs of disjoint pairs, both ways -/
+
+private lemma filter_disjoint_symm {n : ℕ} (S : Finset (Fin n)) :
+    (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T) =
+      (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint T S) := by
+  apply Finset.filter_congr
+  intro T _
+  exact disjoint_comm
+
+private lemma card_filter_disjoint_two' {n : ℕ} (S : Finset (Fin n)) :
+    ((T0EKR.uniformSubsets n 2).filter (fun T => Disjoint T S)).card
+      = Nat.choose (n - S.card) 2 := by
+  rw [← filter_disjoint_symm S, card_filter_disjoint_two]
+
+private lemma card_of_mem_uniformSubsets_two {n : ℕ} {D : Finset (Fin n)}
+    (hD : D ∈ T0EKR.uniformSubsets n 2) : D.card = 2 := by
+  rw [T0EKR.uniformSubsets, Finset.mem_powersetCard] at hD
+  exact hD.2
+
+private lemma card_filter_disjoint_two_univ {n : ℕ} {S : Finset (Fin n)}
+    (hS : S ∈ T0EKR.uniformSubsets n 2) :
+    ((T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T)).card
+      = Nat.choose (n - 2) 2 := by
+  rw [card_filter_disjoint_two, card_of_mem_uniformSubsets_two hS]
+
+/-- The quadratic form `Q = ∑_{S ∩ T = ∅} d_S d_T` of Lemma 3.3. -/
+private def disjQ {n : ℕ} (F : Finset (Finset (Fin n))) : ℕ :=
+  ∑ S ∈ T0EKR.uniformSubsets n 2,
+    ∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+      T0EKR.subsetDegree F S * T0EKR.subsetDegree F T
+
+/-- Sum over ordered pairs `(S, T)` with `S ∩ T = ∅` of `f T`. -/
+private lemma sum_sum_disjoint_deg {n : ℕ} (f : Finset (Fin n) → ℕ) :
+    ∑ S ∈ T0EKR.uniformSubsets n 2,
+      ∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T), f T
+      = Nat.choose (n - 2) 2 * ∑ T ∈ T0EKR.uniformSubsets n 2, f T := by
+  simp only [Finset.sum_filter]
+  rw [Finset.sum_comm]
+  have h : ∀ T : Finset (Fin n),
+      (∑ S ∈ T0EKR.uniformSubsets n 2, if Disjoint S T then f T else 0)
+        = f T * ((T0EKR.uniformSubsets n 2).filter (fun S => Disjoint S T)).card := by
+    intro T
+    rw [← Finset.sum_filter, Finset.sum_const, Nat.nsmul_eq_mul, mul_comm]
+  rw [Finset.sum_congr rfl (fun T _ => h T)]
+  have h2 : ∀ T ∈ T0EKR.uniformSubsets n 2,
+      ((T0EKR.uniformSubsets n 2).filter (fun S => Disjoint S T)).card
+        = Nat.choose (n - 2) 2 := by
+    intro T hT
+    rw [card_filter_disjoint_two', card_of_mem_uniformSubsets_two hT]
+  have hmove : (∑ T ∈ T0EKR.uniformSubsets n 2,
+        f T * ((T0EKR.uniformSubsets n 2).filter (fun S => Disjoint S T)).card)
+      = ∑ T ∈ T0EKR.uniformSubsets n 2, f T * Nat.choose (n - 2) 2 :=
+    Finset.sum_congr rfl (fun T hT => by rw [h2 T hT])
+  rw [hmove, ← Finset.sum_mul, mul_comm]
+
+/-- Sum over ordered pairs `(S, T)` with `S ∩ T = ∅` of `g S`. -/
+private lemma sum_sum_disjoint_left {n : ℕ} (g : Finset (Fin n) → ℕ) :
+    ∑ S ∈ T0EKR.uniformSubsets n 2,
+      ∑ _T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T), g S
+      = Nat.choose (n - 2) 2 * ∑ S ∈ T0EKR.uniformSubsets n 2, g S := by
+  have h : ∀ S : Finset (Fin n),
+      (∑ _T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T), g S)
+        = g S * ((T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T)).card := by
+    intro S
+    rw [Finset.sum_const, Nat.nsmul_eq_mul, mul_comm]
+  rw [Finset.sum_congr rfl (fun S _ => h S)]
+  have h2 : ∀ S ∈ T0EKR.uniformSubsets n 2,
+      ((T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T)).card
+        = Nat.choose (n - 2) 2 := by
+    intro S hS
+    exact card_filter_disjoint_two_univ hS
+  have hmove : (∑ S ∈ T0EKR.uniformSubsets n 2,
+        g S * ((T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T)).card)
+      = ∑ S ∈ T0EKR.uniformSubsets n 2, g S * Nat.choose (n - 2) 2 :=
+    Finset.sum_congr rfl (fun S hS => by rw [h2 S hS])
+  rw [hmove, ← Finset.sum_mul, mul_comm]
+
+/-- The number of ordered pairs of disjoint `2`-subsets of `Fin n`. -/
+private lemma sum_card_filter_disjoint_two_all (n : ℕ) :
+    ∑ S ∈ T0EKR.uniformSubsets n 2,
+      ((T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T)).card
+      = Nat.choose (n - 2) 2 * Nat.choose n 2 := by
+  have h2 : ∀ S ∈ T0EKR.uniformSubsets n 2,
+      ((T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T)).card
+        = Nat.choose (n - 2) 2 := by
+    intro S hS
+    exact card_filter_disjoint_two_univ hS
+  rw [Finset.sum_congr rfl h2, Finset.sum_const, Nat.nsmul_eq_mul, mul_comm,
+    card_uniformSubsets_two]
+
+/-! ### The strict quadratic inequality forced by `δ₂(F) > λ` -/
+
+/-- `ℕ`-valued identity behind the expansion of Lemma 3.3 at `d = 2`. -/
+private lemma nat_sub_mul_sub (a b l : ℕ) :
+    (a - l) * (b - l) = (a * b - l * b) - (l * a - l * l) := by
+  have h1 : a * b - l * b = (a - l) * b := (Nat.sub_mul a l b).symm
+  have h2 : l * a - l * l = l * (a - l) := (Nat.mul_sub_left_distrib l a l).symm
+  have h3 : (a - l) * b - l * (a - l) = (a - l) * (b - l) := by
+    rw [mul_comm l (a - l), ← Nat.mul_sub_left_distrib]
+  rw [h1, h2, h3]
+
+/-- Tracks of the same comparison, needed for the truncated-`ℕ` expansion. -/
+private lemma tsub_mul_le (a b l : ℕ) (hl : l ≤ b) : l * a - l * l ≤ a * b - l * b := by
+  have h1 : l * a - l * l = l * (a - l) := (Nat.mul_sub_left_distrib l a l).symm
+  have h2 : a * b - l * b = (a - l) * b := (Nat.sub_mul a l b).symm
+  rw [h1, h2, mul_comm l (a - l)]
+  exact Nat.mul_le_mul_left (a - l) hl
+
+/-- Elementary arithmetic: `0 < (Q - P) - (P - R)` forces `2P < Q + R`. -/
+private lemma two_mul_lt_of_sub_sub {P Q R : ℕ} (h : 0 < (Q - P) - (P - R)) :
+    2 * P < Q + R := by omega
+
+/-- **Strict quadratic inequality (Lemma 3.3 at `d = 2`, necessity direction).**
+If every `2`-subset of `Fin n` has `2`-degree `> λ`, then necessarily
+`2λ·C(n-2,2)·|F|C(k,2) < Q + λ²·C(n,2)C(n-2,2)`, where `Q = ∑_{S ∩ T = ∅} d_S d_T`. -/
+private lemma quadratic_strict {n k : ℕ} {F : Finset (Finset (Fin n))} {lam : ℕ}
+    (hF : T0EKR.IsUniformFamily k F)
+    (hdeg : ∀ D ∈ T0EKR.uniformSubsets n 2, lam < T0EKR.subsetDegree F D)
+    (hn : 4 ≤ n) :
+    2 * lam * Nat.choose (n - 2) 2 * (F.card * Nat.choose k 2)
+      < disjQ F + lam ^ 2 * (Nat.choose n 2 * Nat.choose (n - 2) 2) := by
+  have hsum : ∑ T ∈ T0EKR.uniformSubsets n 2, T0EKR.subsetDegree F T
+      = F.card * Nat.choose k 2 := sum_subsetDegree_uniformSubsets_two hF
+  have hDS : ∀ S ∈ T0EKR.uniformSubsets n 2, lam ≤ T0EKR.subsetDegree F S :=
+    fun S hS => le_of_lt (hdeg S hS)
+  -- the three block sums
+  have hA2 : (∑ S ∈ T0EKR.uniformSubsets n 2,
+        ∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+          lam * T0EKR.subsetDegree F T)
+      = lam * (Nat.choose (n - 2) 2 * (F.card * Nat.choose k 2)) := by
+    simp only [← Finset.mul_sum]
+    rw [sum_sum_disjoint_deg (fun T => T0EKR.subsetDegree F T), hsum]
+  have hA1 : (∑ S ∈ T0EKR.uniformSubsets n 2,
+        ∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+          T0EKR.subsetDegree F S * T0EKR.subsetDegree F T) = disjQ F := rfl
+  have hB1 : (∑ S ∈ T0EKR.uniformSubsets n 2,
+        ∑ _T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+          lam * T0EKR.subsetDegree F S)
+      = lam * (Nat.choose (n - 2) 2 * (F.card * Nat.choose k 2)) := by
+    simp only [← Finset.mul_sum]
+    rw [sum_sum_disjoint_left (fun S => T0EKR.subsetDegree F S), hsum]
+  have hB2 : (∑ S ∈ T0EKR.uniformSubsets n 2,
+        ∑ _T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T), lam * lam)
+      = lam ^ 2 * (Nat.choose n 2 * Nat.choose (n - 2) 2) := by
+    rw [sum_sum_disjoint_left (fun _ => lam * lam)]
+    simp only [Finset.sum_const, Nat.nsmul_eq_mul, card_uniformSubsets_two]
+    ring
+  -- expansion of the pointwise difference, one `S` at a time
+  have hinner : ∀ S : Finset (Fin n),
+      (∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+        (T0EKR.subsetDegree F S - lam) * (T0EKR.subsetDegree F T - lam))
+      = (∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+          (T0EKR.subsetDegree F S * T0EKR.subsetDegree F T
+            - lam * T0EKR.subsetDegree F T))
+        - (∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+          (lam * T0EKR.subsetDegree F S - lam * lam)) := by
+    intro S
+    have hpt : (∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+          (T0EKR.subsetDegree F S - lam) * (T0EKR.subsetDegree F T - lam))
+        = (∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+            ((T0EKR.subsetDegree F S * T0EKR.subsetDegree F T
+              - lam * T0EKR.subsetDegree F T)
+              - (lam * T0EKR.subsetDegree F S - lam * lam))) :=
+      Finset.sum_congr rfl (fun T _ => nat_sub_mul_sub _ _ _)
+    refine hpt.trans ?_
+    refine Finset.sum_tsub_distrib _ (fun T hT => ?_)
+    have hT' : T ∈ T0EKR.uniformSubsets n 2 := (Finset.mem_filter.mp hT).1
+    exact tsub_mul_le _ _ _ (hDS T hT')
+  -- the three-step assembly
+  have hstep1 : (∑ S ∈ T0EKR.uniformSubsets n 2,
+        ∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+          (T0EKR.subsetDegree F S - lam) * (T0EKR.subsetDegree F T - lam))
+      = (∑ S ∈ T0EKR.uniformSubsets n 2,
+          ∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+            (T0EKR.subsetDegree F S * T0EKR.subsetDegree F T
+              - lam * T0EKR.subsetDegree F T))
+        - (∑ S ∈ T0EKR.uniformSubsets n 2,
+          ∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+            (lam * T0EKR.subsetDegree F S - lam * lam)) := by
+    refine (Finset.sum_congr rfl (fun S _ => hinner S)).trans ?_
+    refine Finset.sum_tsub_distrib _ (fun S hS => ?_)
+    exact Finset.sum_le_sum (fun T hT =>
+      tsub_mul_le _ _ _ (hDS T (Finset.mem_filter.mp hT).1))
+  have hstep2 : (∑ S ∈ T0EKR.uniformSubsets n 2,
+          ∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+            (T0EKR.subsetDegree F S * T0EKR.subsetDegree F T
+              - lam * T0EKR.subsetDegree F T))
+      = disjQ F - lam * (Nat.choose (n - 2) 2 * (F.card * Nat.choose k 2)) := by
+    refine (Finset.sum_congr rfl (fun S hS =>
+      Finset.sum_tsub_distrib _ (fun T _ =>
+        Nat.mul_le_mul_right _ (hDS S hS)))).trans ?_
+    refine (Finset.sum_tsub_distrib _ (fun S hS =>
+      Finset.sum_le_sum (fun T _ =>
+        Nat.mul_le_mul_right _ (hDS S hS)))).trans ?_
+    rw [hA1, hA2]
+  have hstep3 : (∑ S ∈ T0EKR.uniformSubsets n 2,
+          ∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+            (lam * T0EKR.subsetDegree F S - lam * lam))
+      = lam * (Nat.choose (n - 2) 2 * (F.card * Nat.choose k 2))
+        - lam ^ 2 * (Nat.choose n 2 * Nat.choose (n - 2) 2) := by
+    refine (Finset.sum_congr rfl (fun S hS =>
+      Finset.sum_tsub_distrib _ (fun T _ =>
+        Nat.mul_le_mul_left lam (hDS S hS)))).trans ?_
+    refine (Finset.sum_tsub_distrib _ (fun S hS =>
+      Finset.sum_le_sum (fun T _ =>
+        Nat.mul_le_mul_left lam (hDS S hS)))).trans ?_
+    rw [hB1, hB2]
+  have hmain : (∑ S ∈ T0EKR.uniformSubsets n 2,
+        ∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+          (T0EKR.subsetDegree F S - lam) * (T0EKR.subsetDegree F T - lam))
+      = (disjQ F - lam * (Nat.choose (n - 2) 2 * (F.card * Nat.choose k 2)))
+        - (lam * (Nat.choose (n - 2) 2 * (F.card * Nat.choose k 2))
+            - lam ^ 2 * (Nat.choose n 2 * Nat.choose (n - 2) 2)) := by
+    rw [hstep1, hstep2, hstep3]
+  -- positivity of that sum
+  have hpos : 0 < ∑ S ∈ T0EKR.uniformSubsets n 2,
+        ∑ T ∈ (T0EKR.uniformSubsets n 2).filter (fun T => Disjoint S T),
+          (T0EKR.subsetDegree F S - lam) * (T0EKR.subsetDegree F T - lam) := by
+    have hab : (⟨0, by omega⟩ : Fin n) ≠ ⟨1, by omega⟩ := by
+      intro h; have h2 : (0 : ℕ) = 1 := congrArg Fin.val h; omega
+    have hac : (⟨0, by omega⟩ : Fin n) ≠ ⟨2, by omega⟩ := by
+      intro h; have h2 : (0 : ℕ) = 2 := congrArg Fin.val h; omega
+    have had : (⟨0, by omega⟩ : Fin n) ≠ ⟨3, by omega⟩ := by
+      intro h; have h2 : (0 : ℕ) = 3 := congrArg Fin.val h; omega
+    have hbc : (⟨1, by omega⟩ : Fin n) ≠ ⟨2, by omega⟩ := by
+      intro h; have h2 : (1 : ℕ) = 2 := congrArg Fin.val h; omega
+    have hbd : (⟨1, by omega⟩ : Fin n) ≠ ⟨3, by omega⟩ := by
+      intro h; have h2 : (1 : ℕ) = 3 := congrArg Fin.val h; omega
+    have hcd : (⟨2, by omega⟩ : Fin n) ≠ ⟨3, by omega⟩ := by
+      intro h; have h2 : (2 : ℕ) = 3 := congrArg Fin.val h; omega
+    have hS0 : ({⟨0, by omega⟩, ⟨1, by omega⟩} : Finset (Fin n))
+        ∈ T0EKR.uniformSubsets n 2 := by
+      rw [T0EKR.uniformSubsets, Finset.mem_powersetCard]
+      exact ⟨Finset.subset_univ _, Finset.card_pair hab⟩
+    have hT0 : ({⟨2, by omega⟩, ⟨3, by omega⟩} : Finset (Fin n))
+        ∈ T0EKR.uniformSubsets n 2 := by
+      rw [T0EKR.uniformSubsets, Finset.mem_powersetCard]
+      exact ⟨Finset.subset_univ _, Finset.card_pair hcd⟩
+    have hdisj : Disjoint ({⟨0, by omega⟩, ⟨1, by omega⟩} : Finset (Fin n))
+        {⟨2, by omega⟩, ⟨3, by omega⟩} := by
+      rw [Finset.disjoint_left]
+      intro x hx hx'
+      rw [Finset.mem_insert, Finset.mem_singleton] at hx hx'
+      rcases hx with hx | hx
+      · rcases hx' with hx' | hx'
+        · exact absurd (hx.symm.trans hx') hac
+        · exact absurd (hx.symm.trans hx') had
+      · rcases hx' with hx' | hx'
+        · exact absurd (hx.symm.trans hx') hbc
+        · exact absurd (hx.symm.trans hx') hbd
+    refine Finset.sum_pos' (fun S _ => Finset.sum_nonneg (fun T _ => Nat.zero_le _))
+      ⟨({⟨0, by omega⟩, ⟨1, by omega⟩} : Finset (Fin n)), hS0, ?_⟩
+    refine Finset.sum_pos' (fun T _ => Nat.zero_le _)
+      ⟨({⟨2, by omega⟩, ⟨3, by omega⟩} : Finset (Fin n)),
+        Finset.mem_filter.mpr ⟨hT0, hdisj⟩, ?_⟩
+    exact Nat.mul_pos (Nat.sub_pos_of_lt (hdeg _ hS0)) (Nat.sub_pos_of_lt (hdeg _ hT0))
+  rw [hmain] at hpos
+  have hconcl := two_mul_lt_of_sub_sub hpos
+  calc 2 * lam * Nat.choose (n - 2) 2 * (F.card * Nat.choose k 2)
+      = 2 * (lam * (Nat.choose (n - 2) 2 * (F.card * Nat.choose k 2))) := by ring
+    _ < disjQ F + lam ^ 2 * (Nat.choose n 2 * Nat.choose (n - 2) 2) := hconcl
 
 end T0EKR.Proofs
