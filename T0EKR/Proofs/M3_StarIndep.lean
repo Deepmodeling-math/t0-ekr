@@ -1,6 +1,7 @@
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.BigOperators.Group.Finset.Powerset
 import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
+import Mathlib.Algebra.BigOperators.Pi
 import Mathlib.Algebra.BigOperators.Ring.Finset
 import Mathlib.Algebra.Field.Rat
 import Mathlib.Algebra.Module.Pi
@@ -9,6 +10,8 @@ import Mathlib.Data.Finset.Card
 import Mathlib.Data.Finset.Powerset
 import Mathlib.Data.Fintype.Fin
 import Mathlib.Data.Nat.Choose.Basic
+import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
+import Mathlib.LinearAlgebra.LinearIndependent.Basic
 import Mathlib.LinearAlgebra.Span.Basic
 import Mathlib.Tactic.Ring
 import T0EKR.Spec
@@ -367,5 +370,109 @@ private theorem Zmap_injective {n i k : ℕ} (hik : i ≤ k) (hikn : i + k ≤ n
     · exact absurd h' hK
     · exact h'
   exact Zmap_eq_zero_boundary h2i hstep
+
+/-! ## 6. Star vectors: linear independence, and `dim F_i = C(n,i)`
+
+The star vector `u_S` is the indicator of the star at `S` on the `k`-th layer; the incidence map of
+§5 is exactly `A ↦ ⟨Σ_S c_S u_S, δ_A⟩`, so injectivity of `Z_{i,k}` is *linear independence of the
+stars*.  Here we read off the corollaries, including `dim F_i = C(n,i)`. -/
+
+/-- The star indicator vector `u_S` on the `k`-th layer (same definition as in
+`T0EKR/Proofs/M3_JohnsonScheme.lean`): `u_S A = 1` iff `|A| = k` and `S ⊆ A`. -/
+private def starVec {n : ℕ} (k : ℕ) (S : Finset (Fin n)) : Finset (Fin n) → ℚ :=
+  fun A => if A.card = k ∧ S ⊆ A then 1 else 0
+
+private theorem starVec_apply {n k : ℕ} {S A : Finset (Fin n)} (hA : A.card = k) :
+    starVec k S A = if S ⊆ A then 1 else 0 := by
+  rw [starVec]
+  by_cases h : S ⊆ A <;> simp [hA, h]
+
+/-- Evaluating a linear combination of stars on a `k`-set `A` gives the incidence-map value:
+`(Σ_S c_S u_S) A = (Z_{i,·} c) A`. -/
+private theorem sum_smul_starVec_apply {n i k : ℕ} (c : Finset (Fin n) → ℚ) (A : Finset (Fin n)) :
+    (∑ S ∈ layer n i, c S • starVec k S) A = ∑ S ∈ layer n i, c S * starVec k S A := by
+  rw [Finset.sum_apply]
+  exact Finset.sum_congr rfl fun S _ => by rw [Pi.smul_apply, smul_eq_mul]
+
+/-- **The stars of the `i`-th layer are linearly independent on the `k`-th layer when
+`i + k ≤ n`** (coefficient-function form).  Immediate from `Zmap_injective`: evaluating at a
+`k`-set turns a linear combination of stars into its incidence-map value. -/
+private theorem eq_zero_of_sum_smul_starVec {n i k : ℕ} (hik : i ≤ k) (hikn : i + k ≤ n)
+    {c : Finset (Fin n) → ℚ} (h : ∑ S ∈ layer n i, c S • starVec k S = 0) :
+    ∀ S, S.card = i → c S = 0 := by
+  refine Zmap_injective hik hikn fun A hA => ?_
+  have hA' : A.card = k := mem_layer.mp hA
+  have hev := congrFun h A
+  rw [Pi.zero_apply] at hev
+  have hterm : ∀ S ∈ layer n i, (c S • starVec k S : Finset (Fin n) → ℚ) A
+      = if S ⊆ A then c S else 0 := by
+    intro S _
+    rw [Pi.smul_apply, smul_eq_mul, starVec_apply hA']
+    by_cases hSA : S ⊆ A <;> simp [hSA]
+  rw [Finset.sum_apply, Finset.sum_congr rfl hterm, ← Zmap_eq_sum_ite] at hev
+  exact hev
+
+/-- The same for a linear combination supported on an arbitrary family `T` of `i`-sets. -/
+private theorem eq_zero_of_sum_smul_starVec_of_subset {n i k : ℕ} (hik : i ≤ k) (hikn : i + k ≤ n)
+    {T : Finset (Finset (Fin n))} (hT : T ⊆ layer n i) {c : Finset (Fin n) → ℚ}
+    (h : ∑ S ∈ T, c S • starVec k S = 0) : ∀ S ∈ T, c S = 0 := by
+  have hfull : ∑ S ∈ layer n i, (if S ∈ T then c S else 0) • starVec k S = 0 := by
+    have h1 : ∑ S ∈ T, (if S ∈ T then c S else 0) • starVec k S
+        = ∑ S ∈ layer n i, (if S ∈ T then c S else 0) • starVec k S :=
+      Finset.sum_subset hT (fun S _ hST => by simp [hST])
+    rw [← h1]
+    trans ∑ S ∈ T, c S • starVec k S
+    · exact Finset.sum_congr rfl (fun S hS => by simp [hS])
+    · exact h
+  have hz := eq_zero_of_sum_smul_starVec hik hikn hfull
+  intro S hS
+  have hthis := hz S (mem_layer.mp (hT hS))
+  rwa [ite_eq_left hS] at hthis
+
+/-- **Linear independence of the star family** `{u_S : S ∈ layer n i}` as a `ℚ`-linear family
+(indexed by the `i`-subsets of `Fin n`). -/
+private theorem starVec_linearIndependent {n i k : ℕ} (hik : i ≤ k) (hikn : i + k ≤ n) :
+    LinearIndependent ℚ
+      (fun S : {S : Finset (Fin n) // S.card = i} => starVec k S.1) := by
+  have hlayer : LinearIndependent ℚ
+      (fun S : {S : Finset (Fin n) // S ∈ layer n i} => starVec k S.1) := by
+    rw [Fintype.linearIndependent_iff]
+    intro g hg
+    set c : Finset (Fin n) → ℚ := fun S => if h : S ∈ layer n i then g ⟨S, h⟩ else 0 with hc
+    have hsum : ∑ S ∈ layer n i, c S • starVec k S = 0 := by
+      rw [← hg, Finset.univ_eq_attach]
+      conv_lhs => rw [← Finset.sum_attach (s := layer n i) (f := fun S => c S • starVec k S)]
+      refine Finset.sum_congr rfl fun x _ => ?_
+      rw [hc]
+      show (if h : x.1 ∈ layer n i then g ⟨x.1, h⟩ else 0) • starVec k x.1 = g x • starVec k x.1
+      rw [dite_eq_left x.2]
+    intro U
+    have hthis : c U.1 = 0 := eq_zero_of_sum_smul_starVec hik hikn hsum U.1 (mem_layer.mp U.2)
+    have hci : c U.1 = g U := by
+      rw [hc]
+      show (if h : U.1 ∈ layer n i then g ⟨U.1, h⟩ else 0) = g U
+      rw [dite_eq_left U.2]
+    rwa [hci] at hthis
+  refine hlayer.comp (fun S : {S : Finset (Fin n) // S.card = i} =>
+    (⟨S.1, mem_layer.mpr S.2⟩ : {S : Finset (Fin n) // S ∈ layer n i})) ?_
+  intro a b hab
+  refine Subtype.ext ?_
+  exact congrArg (fun t : {S : Finset (Fin n) // S ∈ layer n i} => t.1) hab
+
+/-- The `i`-th layer has `C(n,i)` elements, i.e. the star family `{u_S : |S| = i}` is indexed by
+`C(n,i)` vectors — the dimension count of `F_i`. -/
+private theorem card_layer_subtype (n i : ℕ) :
+    Fintype.card {S : Finset (Fin n) // S.card = i} = Nat.choose n i := by
+  rw [← Fintype.card_congr (Equiv.subtypeEquivRight (fun S => mem_layer)),
+    ← Finset.card_univ, Finset.univ_eq_attach, Finset.card_attach]
+  simp [layer, T0EKR.uniformSubsets, Finset.card_powersetCard]
+
+/-- **`dim F_i = C(n,i)`.**  The span `F_i = span{u_S : |S| = i}` of the level-`i` stars on the
+`k`-th layer has dimension `C(n,i)` whenever `i + k ≤ n` — the last hard statement of M3. -/
+private theorem finrank_span_starVec {n i k : ℕ} (hik : i ≤ k) (hikn : i + k ≤ n) :
+    Module.finrank ℚ (Submodule.span ℚ
+        (Set.range (fun S : {S : Finset (Fin n) // S.card = i} => starVec k S.1)))
+      = Nat.choose n i := by
+  rw [finrank_span_eq_card (starVec_linearIndependent hik hikn), card_layer_subtype]
 
 end T0EKR.Proofs
