@@ -821,4 +821,189 @@ private theorem hz_A3_i_mono {k d i : ℕ} (h3 : 3 ≤ i) (hid : i + 1 ≤ d) (h
       (le_of_lt (hzBe_pos h1 (by omega) hdk)) (hz_diff_le h3 hid hdk) (hz_cross hi hid hdk)
       (Nat.cast_nonneg k) (Nat.cast_nonneg d) (by exact_mod_cast le_of_lt hdk))
 
+/-! ## 7. Step ③: the base case at `i = 3`, and the assembled Lemma A.3
+
+At `i = 3` and `n₀ = 2k+2d-3` we have `α₃ = a/b`, `β₃ = c/e` with
+
+`a = (k-1)(k-2)`, `b = (k+2d-4)(k+2d-5)`, `c = (d-1)(d-2)`, `e = (2k+d-4)(2k+d-5)`.
+
+The paper's chain is
+`d(α₃-β₃)(1+β₃/α₃) ≤ d(α₃-β₃)(2k-4)/(k-1) ≤ (k-d)(1-α₃)`,
+where the first inequality is `1+β₃/α₃ ≤ (2k-4)/(k-1)` (term-by-term comparison of `β₃/α₃` with
+`(k-3)/(k-1)`) and the second is exactly `hz_A3_i3_reduced` after clearing denominators and using
+the two closed forms of `a·e - c·b` and `b - a` at `n₀`.  The last step is the elementary
+equivalence `kα - dβ²/α ≤ k - d ⟺ d(α-β)(1+β/α) ≤ (k-d)(1-α)` (multiply by `α > 0`).
+
+With this, `hz_A3_i_mono` (step ②) and `hz_A3_step` (step ①) assemble into the full Lemma A.3:
+`hz_A3_main`, `k·S_i(n) - d·T_i(n) ≤ k - d` for `k > d ≥ i ≥ 3` and `n ≥ 2k+2d-3`. -/
+
+private theorem hz_A3_i3 {k d : ℕ} (hd : 3 ≤ d) (hdk : d < k) :
+    hzf k d 3 (2 * k + 2 * d - 3) ≤ (k : ℚ) - (d : ℚ) := by
+  have hd' : (3 : ℚ) ≤ (d : ℚ) := by exact_mod_cast hd
+  have hk' : (d : ℚ) + 1 ≤ (k : ℚ) := by exact_mod_cast (show d + 1 ≤ k by omega)
+  have hk2 : (2 : ℚ) < (k : ℚ) := by linarith
+  have hk3 : (3 : ℚ) < (k : ℚ) := by linarith
+  set a : ℚ := ((k : ℚ) - 1) * ((k : ℚ) - 2) with hadef
+  set b : ℚ := ((k : ℚ) + 2 * (d : ℚ) - 4) * ((k : ℚ) + 2 * (d : ℚ) - 5) with hbdef
+  set c : ℚ := ((d : ℚ) - 1) * ((d : ℚ) - 2) with hcdef
+  set e : ℚ := (2 * (k : ℚ) + (d : ℚ) - 4) * (2 * (k : ℚ) + (d : ℚ) - 5) with hedef
+  have ha0 : 0 < a := by rw [hadef]; exact mul_pos (by linarith) (by linarith)
+  have hb0 : 0 < b := by rw [hbdef]; exact mul_pos (by linarith) (by linarith)
+  have hc0 : 0 < c := by rw [hcdef]; exact mul_pos (by linarith) (by linarith)
+  have he0 : 0 < e := by rw [hedef]; exact mul_pos (by linarith) (by linarith)
+  have hka : hzKA k 3 = (k - 1) * (k - 2) := by
+    unfold hzKA; rw [show 3 - 1 = 2 by norm_num, df_two, show k - 1 - 1 = k - 2 by omega]
+  have hpa : hzPA k d 3 = (k + 2 * d - 4) * (k + 2 * d - 5) := by
+    unfold hzPA
+    rw [show 3 - 1 = 2 by norm_num, df_two, show k + 2 * d - 4 - 1 = k + 2 * d - 5 by omega]
+  have hα : hzAl k d 3 = a / b := by
+    rw [hzAl, hka, hpa, hadef, hbdef]
+    push_cast
+    rw [Nat.cast_sub (show 1 ≤ k by omega), Nat.cast_sub (show 2 ≤ k by omega),
+      Nat.cast_sub (show 4 ≤ k + 2 * d by omega), Nat.cast_sub (show 5 ≤ k + 2 * d by omega)]
+    push_cast
+    ring
+  have hda : hzDB d 3 = (d - 1) * (d - 2) := by
+    unfold hzDB; rw [show 3 - 1 = 2 by norm_num, df_two, show d - 1 - 1 = d - 2 by omega]
+  have hqa : hzQA k d 3 = (2 * k + d - 4) * (2 * k + d - 5) := by
+    unfold hzQA
+    rw [show 3 - 1 = 2 by norm_num, df_two, show 2 * k + d - 4 - 1 = 2 * k + d - 5 by omega]
+  have hβ : hzBe k d 3 = c / e := by
+    rw [hzBe, hda, hqa, hcdef, hedef]
+    push_cast
+    rw [Nat.cast_sub (show 1 ≤ d by omega), Nat.cast_sub (show 2 ≤ d by omega),
+      Nat.cast_sub (show 4 ≤ 2 * k + d by omega), Nat.cast_sub (show 5 ≤ 2 * k + d by omega)]
+    push_cast
+    ring
+  rw [hzf, hzS_base, hzT_base, hα, hβ]
+  -- ## the paper's chain
+  have hα0 : (0 : ℚ) < a / b := div_pos ha0 hb0
+  have hk1 : (0 : ℚ) < (k : ℚ) - 1 := by linarith
+  have hkd0 : (0 : ℚ) < (k : ℚ) - (d : ℚ) := by linarith
+  -- (i) `β ≤ α`
+  have hβleα : c / e ≤ a / b := by
+    rw [← hα, ← hβ]
+    exact hzBe_le_Al (by norm_num) hd hdk
+  have hdiffnn : (0 : ℚ) ≤ a / b - c / e := sub_nonneg.mpr hβleα
+  -- (ii) `1 + β/α ≤ (2k-4)/(k-1)`
+  have hbound : 1 + (c / e) / (a / b) ≤ (2 * (k : ℚ) - 4) / ((k : ℚ) - 1) := by
+    have h2' : (2 * (k : ℚ) - 4) / ((k : ℚ) - 1) = 1 + ((k : ℚ) - 3) / ((k : ℚ) - 1) := by
+      field_simp
+      ring
+    rw [h2']
+    have hle : (c / e) / (a / b) ≤ ((k : ℚ) - 3) / ((k : ℚ) - 1) := by
+      have h1 : (c / e) / (a / b) = c * b / (e * a) := by
+        field_simp
+      rw [h1, div_le_div_iff₀ (mul_pos he0 ha0) hk1]
+      rw [hcdef, hbdef, hedef, hadef]
+      have h1' : ((d : ℚ) - 1) * ((d : ℚ) - 2) ≤ ((k : ℚ) - 2) * ((k : ℚ) - 3) :=
+        mul_le_mul (by linarith) (by linarith) (by linarith) (by linarith)
+      have h2'' : ((k : ℚ) + 2 * (d : ℚ) - 4) * ((k : ℚ) + 2 * (d : ℚ) - 5)
+          ≤ (2 * (k : ℚ) + (d : ℚ) - 4) * (2 * (k : ℚ) + (d : ℚ) - 5) :=
+        mul_le_mul (by linarith) (by linarith) (by linarith) (by linarith)
+      have hmul : ((d : ℚ) - 1) * ((d : ℚ) - 2)
+            * (((k : ℚ) + 2 * (d : ℚ) - 4) * ((k : ℚ) + 2 * (d : ℚ) - 5))
+          ≤ ((k : ℚ) - 2) * ((k : ℚ) - 3)
+            * ((2 * (k : ℚ) + (d : ℚ) - 4) * (2 * (k : ℚ) + (d : ℚ) - 5)) :=
+        mul_le_mul h1' h2'' (by positivity) (by positivity)
+      have hmul2 := mul_le_mul_of_nonneg_left hmul (le_of_lt hk1)
+      nlinarith [hmul2]
+    linarith
+  -- (iii) the reduced inequality `d(α-β)(2k-4)/(k-1) ≤ (k-d)(1-α)`
+  have hXK : (d : ℚ) * (2 * (k : ℚ) - 4)
+        * (((k : ℚ) + (d : ℚ) - 3) * (2 * (k : ℚ) + 2 * (d : ℚ) - 3)
+            - 2 * (d : ℚ) * (k : ℚ) + 4)
+      ≤ (2 * (d : ℚ) - 3) * ((k : ℚ) - 1) * e := by
+    rw [hedef]
+    simpa only [mul_assoc] using hz_A3_i3_reduced (k := (k : ℚ)) (d := (d : ℚ)) hd' hk'
+  have hid1 : a * e - c * b = ((k : ℚ) - (d : ℚ)) * (2 * ((k : ℚ) + (d : ℚ) - 3))
+      * (((k : ℚ) + (d : ℚ) - 3) * (2 * (k : ℚ) + 2 * (d : ℚ) - 3)
+          - 2 * (d : ℚ) * (k : ℚ) + 4) := by
+    rw [hadef, hbdef, hcdef, hedef]; ring
+  have hid2 : b - a = 2 * ((k : ℚ) + (d : ℚ) - 3) * (2 * (d : ℚ) - 3) := by
+    rw [hadef, hbdef]; ring
+  have hfac : (0 : ℚ) < 2 * ((k : ℚ) - (d : ℚ)) * ((k : ℚ) + (d : ℚ) - 3) := by
+    have h2 : (0 : ℚ) < (k : ℚ) + (d : ℚ) - 3 := by linarith
+    exact mul_pos (mul_pos (by norm_num) hkd0) h2
+  have hcleared : (d : ℚ) * (a * e - c * b) * (2 * (k : ℚ) - 4)
+      ≤ ((k : ℚ) - (d : ℚ)) * (b - a) * e * ((k : ℚ) - 1) := by
+    rw [hid1, hid2]
+    have hmul := mul_le_mul_of_nonneg_left hXK (le_of_lt hfac)
+    nlinarith [hmul]
+  have hred : (d : ℚ) * (a / b - c / e) * ((2 * (k : ℚ) - 4) / ((k : ℚ) - 1))
+      ≤ ((k : ℚ) - (d : ℚ)) * (1 - a / b) := by
+    have hbe : (0 : ℚ) < b * e := mul_pos hb0 he0
+    have h1 : a / b - c / e = (a * e - c * b) / (b * e) := by
+      field_simp
+    have h2 : (1 : ℚ) - a / b = (b - a) / b := by
+      field_simp
+    rw [h1, h2]
+    have eL : (d : ℚ) * ((a * e - c * b) / (b * e)) * ((2 * (k : ℚ) - 4) / ((k : ℚ) - 1))
+        = ((d : ℚ) * (a * e - c * b) * (2 * (k : ℚ) - 4)) / ((b * e) * ((k : ℚ) - 1)) := by
+      field_simp
+    have eR : ((k : ℚ) - (d : ℚ)) * ((b - a) / b) = (((k : ℚ) - (d : ℚ)) * (b - a)) / b := by
+      field_simp
+    rw [eL, eR, div_le_div_iff₀ (mul_pos hbe hk1) hb0]
+    nlinarith [hcleared]
+  -- (iv) assemble: `d(α-β)(1+β/α) ≤ (k-d)(1-α)`
+  have hP : (d : ℚ) * (a / b - c / e) * (1 + (c / e) / (a / b))
+      ≤ ((k : ℚ) - (d : ℚ)) * (1 - a / b) := by
+    have h1 : (d : ℚ) * (a / b - c / e) * (1 + (c / e) / (a / b))
+        ≤ (d : ℚ) * (a / b - c / e) * ((2 * (k : ℚ) - 4) / ((k : ℚ) - 1)) :=
+      mul_le_mul_of_nonneg_left hbound (mul_nonneg (by positivity) hdiffnn)
+    linarith [h1, hred]
+  -- (v) `(k-d)(1-α)` form ↔ `kα - dβ²/α ≤ k-d`
+  have hstep : (d : ℚ) * ((a / b) - (c / e)) * ((a / b) + (c / e))
+      ≤ ((k : ℚ) - (d : ℚ)) * ((a / b) - (a / b) * (a / b)) := by
+    have hmul := mul_le_mul_of_nonneg_left hP (le_of_lt hα0)
+    have e1 : (a / b) * (1 + (c / e) / (a / b)) = (a / b) + (c / e) := by
+      field_simp
+    have e2 : (a / b) * (1 - a / b) = (a / b) - (a / b) * (a / b) := by ring
+    calc (d : ℚ) * ((a / b) - (c / e)) * ((a / b) + (c / e))
+        = (a / b) * ((d : ℚ) * ((a / b) - (c / e)) * (1 + (c / e) / (a / b))) := by
+          field_simp
+      _ ≤ (a / b) * (((k : ℚ) - (d : ℚ)) * (1 - a / b)) := hmul
+      _ = ((k : ℚ) - (d : ℚ)) * ((a / b) - (a / b) * (a / b)) := by ring
+  have hgoal2 : (k : ℚ) * (a / b) * (a / b) - (d : ℚ) * (c / e) * (c / e)
+      ≤ ((k : ℚ) - (d : ℚ)) * (a / b) := by
+    nlinarith [hstep]
+  have h1 : ((k : ℚ) * (a / b) - (d : ℚ) * ((c / e) ^ 2 / (a / b))) * (a / b)
+      = (k : ℚ) * (a / b) * (a / b) - (d : ℚ) * (c / e) * (c / e) := by
+    field_simp
+  exact le_of_mul_le_mul_right (by rw [h1]; exact hgoal2) hα0
+
+/-- **Lemma A.3 at the base case `n₀ = 2k+2d-3`, all `i`**: combining step ③ (`i = 3`) with the
+`i`-monotonicity of step ②. -/
+private theorem hz_A3_base {k d i : ℕ} (h3 : 3 ≤ i) (hid : i ≤ d) (hdk : d < k) :
+    hzf k d i (2 * k + 2 * d - 3) ≤ (k : ℚ) - (d : ℚ) := by
+  have hd : 3 ≤ d := by omega
+  have key : ∀ i, 3 ≤ i → i ≤ d → hzf k d i (2 * k + 2 * d - 3) ≤ (k : ℚ) - (d : ℚ) := by
+    intro i
+    induction i with
+    | zero => intro h _; omega
+    | succ j ih =>
+      intro h3j hidj
+      rcases (by omega : j = 2 ∨ 3 ≤ j) with hj | hj
+      · subst hj; exact hz_A3_i3 hd hdk
+      · exact (hz_A3_i_mono hj hidj hdk).trans (ih hj (by omega))
+  exact key i h3 hid
+
+/-- Step ① iterated: for `n ≥ n₀`, `k·S_i(n) - d·T_i(n) ≤ k·S_i(n₀) - d·T_i(n₀)`. -/
+private theorem hz_A3_n_mono {k d i n : ℕ} (hi : 3 ≤ i) (hid : i ≤ d) (hdk : d < k)
+    (hn : 2 * k + 2 * d - 3 ≤ n) :
+    hzf k d i n ≤ hzf k d i (2 * k + 2 * d - 3) := by
+  refine Nat.le_induction (m := 2 * k + 2 * d - 3)
+    (P := fun a _ => hzf k d i a ≤ hzf k d i (2 * k + 2 * d - 3)) (le_refl _) ?_ n hn
+  intro a ha ih
+  exact (hz_A3_step hi hid hdk ha).trans ih
+
+/-- **Lemma A.3 of Huang–Zhang (`k·S_i(n) - d·T_i(n) ≤ k - d`)** for `k > d ≥ i ≥ 3` and
+`n ≥ 2k + 2d - 3`, assembled from step ① (`hz_A3_step` / `hz_A3_n_mono`) and the base case
+(`hz_A3_base`). -/
+private theorem hz_A3_main {k d i n : ℕ} (hi : 3 ≤ i) (hid : i ≤ d) (hdk : d < k)
+    (hn : 2 * k + 2 * d - 3 ≤ n) :
+    (k : ℚ) * hzS k i n - (d : ℚ) * hzT k d i n ≤ (k : ℚ) - (d : ℚ) := by
+  change hzf k d i n ≤ (k : ℚ) - (d : ℚ)
+  exact (hz_A3_n_mono hi hid hdk hn).trans (hz_A3_base hi hid hdk)
+
 end T0EKR.Proofs
