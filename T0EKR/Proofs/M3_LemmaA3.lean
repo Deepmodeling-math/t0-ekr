@@ -419,5 +419,118 @@ private theorem hz_rat_mono {a a' b b' k d : ℚ} (ha0 : 0 < a) (ha : 0 < a') (h
     rw [hL, hR, div_le_div_iff₀ ha ha0]
     nlinarith [hcleared]
 
+
+/-! ## 5. The concrete ratios `αᵢ = hzAl`, `βᵢ = hzBe` at the base case `n = 2k+2d-3`
+
+At `n = 2k+2d-3` the paper's `αᵢ = (k-1)_{i-1}/(n-k-1)_{i-1}` and `βᵢ = (d-1)_{i-1}/(n-d-1)_{i-1}`
+become `αᵢ = (k-1)_{i-1}/(k+2d-4)_{i-1}` and `βᵢ = (d-1)_{i-1}/(2k+d-4)_{i-1}`.  We record the four
+ingredient facts used by `hz_rat_mono`:
+
+* `hzAl_succ_le`      : `α_{i+1} ≤ α_i`;
+* `hzBe_le_Al`        : `β_i ≤ α_i` (hence `0 ≤ α_i - β_i`);
+* `hz_cross`          : `β_{i+1}·α_i ≤ β_i·α_{i+1}` (i.e. `β/α` decreases);
+* `hz_diff_le`        : `α_{i+1} - β_{i+1} ≤ α_i - β_i`.
+
+All four are proved by clearing denominators (they are cross-multiplied `ℕ` inequalities) and doing
+the elementary arithmetic with `Nat.descFactorial_succ`, `Nat.descFactorial_le` and `nlinarith`. -/
+
+/-- `(k-1)_{i-1}`. -/
+private def hzKA (k i : ℕ) : ℕ := (k - 1).descFactorial (i - 1)
+
+/-- `(k+2d-4)_{i-1}` (the denominator of `αᵢ`). -/
+private def hzPA (k d i : ℕ) : ℕ := (k + 2 * d - 4).descFactorial (i - 1)
+
+/-- `(d-1)_{i-1}`. -/
+private def hzDB (d i : ℕ) : ℕ := (d - 1).descFactorial (i - 1)
+
+/-- `(2k+d-4)_{i-1}` (the denominator of `βᵢ`). -/
+private def hzQA (k d i : ℕ) : ℕ := (2 * k + d - 4).descFactorial (i - 1)
+
+/-- `αᵢ = (k-1)_{i-1}/(k+2d-4)_{i-1}`, the value of `hzS k i (2k+2d-3)`. -/
+private def hzAl (k d i : ℕ) : ℚ := ((hzKA k i : ℕ) : ℚ) / ((hzPA k d i : ℕ) : ℚ)
+
+/-- `βᵢ = (d-1)_{i-1}/(2k+d-4)_{i-1}`. -/
+private def hzBe (k d i : ℕ) : ℚ := ((hzDB d i : ℕ) : ℚ) / ((hzQA k d i : ℕ) : ℚ)
+
+/-- One-step recursion for the numerators of `α`. -/
+private theorem hz_KA_succ {k i : ℕ} (hi : 1 ≤ i) : hzKA k (i + 1) = (k - i) * hzKA k i := by
+  have h1 : i + 1 - 1 = i := by omega
+  have h2 : i = (i - 1) + 1 := by omega
+  have h3 : k - 1 - (i - 1) = k - i := by omega
+  unfold hzKA
+  rw [h1]
+  conv_lhs => rw [h2, Nat.descFactorial_succ, h3]
+  try rfl
+
+/-- One-step recursion for the denominators of `α`. -/
+private theorem hz_PA_succ {k d i : ℕ} (hi : 1 ≤ i) (_hid : i ≤ d) :
+    hzPA k d (i + 1) = (k + 2 * d - 3 - i) * hzPA k d i := by
+  have h1 : i + 1 - 1 = i := by omega
+  have h2 : i = (i - 1) + 1 := by omega
+  have h3 : k + 2 * d - 4 - (i - 1) = k + 2 * d - 3 - i := by omega
+  unfold hzPA
+  rw [h1]
+  conv_lhs => rw [h2, Nat.descFactorial_succ, h3]
+  try rfl
+
+/-- One-step recursion for the numerators of `β`. -/
+private theorem hz_DB_succ {d i : ℕ} (hi : 1 ≤ i) (_hid : i ≤ d) :
+    hzDB d (i + 1) = (d - i) * hzDB d i := by
+  have h1 : i + 1 - 1 = i := by omega
+  have h2 : i = (i - 1) + 1 := by omega
+  have h3 : d - 1 - (i - 1) = d - i := by omega
+  unfold hzDB
+  rw [h1]
+  conv_lhs => rw [h2, Nat.descFactorial_succ, h3]
+  try rfl
+
+/-- One-step recursion for the denominators of `β`. -/
+private theorem hz_QA_succ {k d i : ℕ} (hi : 1 ≤ i) (_hid : i ≤ d) :
+    hzQA k d (i + 1) = (2 * k + d - 3 - i) * hzQA k d i := by
+  have h1 : i + 1 - 1 = i := by omega
+  have h2 : i = (i - 1) + 1 := by omega
+  have h3 : 2 * k + d - 4 - (i - 1) = 2 * k + d - 3 - i := by omega
+  unfold hzQA
+  rw [h1]
+  conv_lhs => rw [h2, Nat.descFactorial_succ, h3]
+  try rfl
+
+/-- Positivity of `αᵢ` (for `i ≤ d < k`). -/
+private theorem hzAl_pos {k d i : ℕ} (hi : 1 ≤ i) (hid : i ≤ d) (hdk : d < k) : 0 < hzAl k d i := by
+  have h1 : 0 < hzKA k i := by
+    unfold hzKA; exact Nat.descFactorial_pos.mpr (by omega)
+  have h2 : 0 < hzPA k d i := by
+    unfold hzPA; exact Nat.descFactorial_pos.mpr (by omega)
+  unfold hzAl
+  exact div_pos (by exact_mod_cast h1) (by exact_mod_cast h2)
+
+/-- Positivity of `βᵢ` (for `i ≤ d < k`). -/
+private theorem hzBe_pos {k d i : ℕ} (hi : 1 ≤ i) (hid : i ≤ d) (hdk : d < k) : 0 < hzBe k d i := by
+  have h1 : 0 < hzDB d i := by
+    unfold hzDB; exact Nat.descFactorial_pos.mpr (by omega)
+  have h2 : 0 < hzQA k d i := by
+    unfold hzQA; exact Nat.descFactorial_pos.mpr (by omega)
+  unfold hzBe
+  exact div_pos (by exact_mod_cast h1) (by exact_mod_cast h2)
+
+/-- (**F1**) `α` decreases in `i`: `α_{i+1} ≤ α_i`. -/
+private theorem hzAl_succ_le {k d i : ℕ} (hi : 1 ≤ i) (hid : i + 1 ≤ d) (hdk : d < k) :
+    hzAl k d (i + 1) ≤ hzAl k d i := by
+  have hid' : i ≤ d := by omega
+  have hnat : hzKA k (i + 1) * hzPA k d i ≤ hzKA k i * hzPA k d (i + 1) := by
+    rw [hz_KA_succ hi, hz_PA_succ hi hid']
+    have h1 : k - i ≤ k + 2 * d - 3 - i := by omega
+    calc (k - i) * hzKA k i * hzPA k d i
+        = (k - i) * (hzKA k i * hzPA k d i) := by ring
+      _ ≤ (k + 2 * d - 3 - i) * (hzKA k i * hzPA k d i) := Nat.mul_le_mul_right _ h1
+      _ = hzKA k i * ((k + 2 * d - 3 - i) * hzPA k d i) := by ring
+  have hp : (0 : ℚ) < ((hzPA k d (i + 1) : ℕ) : ℚ) := by
+    simpa [hzPA] using hz_cast_pos (a := k + 2 * d - 4) (b := i + 1 - 1) (by omega)
+  have hq : (0 : ℚ) < ((hzPA k d i : ℕ) : ℚ) := by
+    simpa [hzPA] using hz_cast_pos (a := k + 2 * d - 4) (b := i - 1) (by omega)
+  simp only [hzAl]
+  rw [div_le_div_iff₀ hp hq]
+  exact_mod_cast hnat
+
 end T0EKR.Proofs
 
