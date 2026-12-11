@@ -288,5 +288,136 @@ private theorem hz_A3_i3_reduced {k d : ℚ} (hd : 3 ≤ d) (hk : d + 1 ≤ k) :
     ring
   linarith [hpoly, hid]
 
+/-! ## 4. Step ② (engine): a general monotonicity principle for `k·a - d·b²/a`
+
+The paper's proof that `k·S_i - d·T_i` *decreases in `i`* at the base case `n = 2k+2d-3` rests on
+three facts about `α_i = (k-1)_{i-1}/(n-k-1)_{i-1}` and `β_i = (d-1)_{i-1}/(n-d-1)_{i-1}`:
+`α` decreases, `α - β` decreases, and `β/α` decreases.  We isolate the *purely algebraic* content
+of "three decreasing quantities imply `k S - d T` decreases" in the two lemmas below, so that the
+binomial arithmetic later only has to establish those three facts.
+
+The key sub-inequality (`hz_key_core`) has a one-line proof: with `v = 1-r`, `w = r-s`,
+
+`u²(r - s²) = u² v(1-v) + u² w (2(1-v) - w) ≤ u² v(1-v) + 2 u² w (1-v) ≤ r(1-r)`,
+
+using `w ≤ v(1-u)/u` (from `u(1-s) ≤ 1-r`) and `u(2-u) ≤ 1`. -/
+
+/-- **Core inequality.**  `0 ≤ u ≤ 1`, `0 ≤ s ≤ r ≤ 1`, `u(1-s) ≤ 1-r` ⟹ `u²(r-s²) ≤ r(1-r)`.
+
+With `u = β/α`, `s = β_{i+1}/β_i`, `r = α_{i+1}/α_i` (at the base case) this is exactly the
+inequality `d·u²(r-s²) ≤ d·r(1-r) ≤ k·r(1-r)` needed for step ②. -/
+private theorem hz_key_core {u s r : ℚ} (hu0 : 0 ≤ u) (hu1 : u ≤ 1) (hs0 : 0 ≤ s)
+    (hsr : s ≤ r) (hr1 : r ≤ 1) (h : u * (1 - s) ≤ 1 - r) :
+    u ^ 2 * (r - s ^ 2) ≤ r * (1 - r) := by
+  have hr0 : 0 ≤ r := le_trans hs0 hsr
+  have hv0 : 0 ≤ 1 - r := by linarith
+  have hrr : 0 ≤ r * (1 - r) := mul_nonneg hr0 hv0
+  have hexp : r - s ^ 2 = r * (1 - r) + (r - s) * (2 * r - (r - s)) := by ring
+  rcases eq_or_lt_of_le hu0 with hu | hu
+  · rw [← hu]
+    simp only [ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, zero_mul]
+    exact hrr
+  · have hw0 : 0 ≤ r - s := by linarith
+    have huw : u * (r - s) ≤ (1 - r) * (1 - u) := by
+      have h1 : u * (1 - s) = u * (1 - r) + u * (r - s) := by ring
+      linarith
+    have hu2 : u ^ 2 ≤ 1 := by nlinarith
+    have hwle : r - s ≤ (1 - r) * (1 - u) / u := by
+      rw [le_div_iff₀ hu]
+      linarith
+    by_cases h2 : (2:ℚ) * r ≤ r - s
+    · -- `2r - (r-s) ≤ 0`: the correction term is non-positive
+      have hb : (r - s) * (2 * r - (r - s)) ≤ 0 :=
+        mul_nonpos_of_nonneg_of_nonpos hw0 (by linarith)
+      have hfin : u ^ 2 * (r - s ^ 2) ≤ u ^ 2 * (r * (1 - r)) := by
+        rw [hexp]; nlinarith [hb, sq_nonneg u]
+      nlinarith [hfin, hu2, hrr]
+    · have h2' : 0 ≤ 2 * r - (r - s) := by linarith
+      have hstep : u ^ 2 * ((r - s) * (2 * r - (r - s)))
+          ≤ (2 : ℚ) * (r * (1 - r)) * u * (1 - u) := by
+        have h3 : (r - s) * (2 * r - (r - s)) ≤ 2 * r * (r - s) := by nlinarith [hw0, h2']
+        have h4 : u ^ 2 * ((r - s) * (2 * r - (r - s))) ≤ u ^ 2 * (2 * r * (r - s)) :=
+          mul_le_mul_of_nonneg_left h3 (sq_nonneg u)
+        have h5 : u ^ 2 * (2 * r * (r - s)) = 2 * r * (u * (r - s)) * u := by ring
+        have h7 : 2 * r * (u * (r - s)) * u ≤ 2 * r * ((1 - r) * (1 - u)) * u := by
+          have h8 := mul_le_mul_of_nonneg_right huw (le_of_lt hu)
+          nlinarith [h8, hr0, hu0]
+        nlinarith [h4, h5 ▸ h4, h7, hr0, hv0, hu0]
+      have hfin : u ^ 2 * (r - s ^ 2)
+          ≤ u ^ 2 * (r * (1 - r)) + (2 : ℚ) * (r * (1 - r)) * u * (1 - u) := by
+        rw [hexp]; nlinarith [hstep]
+      have hlast : u ^ 2 * (r * (1 - r)) + (2 : ℚ) * (r * (1 - r)) * u * (1 - u)
+          ≤ r * (1 - r) := by
+        nlinarith [hrr, sq_nonneg (1 - u), hu0, hu1]
+      linarith
+
+/-- **Monotonicity principle** (paper's step ②, algebraic content).  If
+`0 < a'`, `a' ≤ a`, `0 ≤ b ≤ a`, `0 ≤ b'`, `a' - b' ≤ a - b`, `b'·a ≤ b·a'`, `0 ≤ d ≤ k`,
+then `k·a' - d·b'²/a' ≤ k·a - d·b²/a`. -/
+private theorem hz_rat_mono {a a' b b' k d : ℚ} (ha0 : 0 < a) (ha : 0 < a') (haa : a' ≤ a)
+    (hb : 0 ≤ b) (hba : b ≤ a) (hb' : 0 ≤ b') (hdiff : a' - b' ≤ a - b)
+    (hcross : b' * a ≤ b * a') (hk : 0 ≤ k) (hd : 0 ≤ d) (hdk : d ≤ k) :
+    k * a' - d * b' ^ 2 / a' ≤ k * a - d * b ^ 2 / a := by
+  rcases eq_or_lt_of_le hb with hb0 | hb0
+  · -- `b = 0` forces `b' = 0`
+    have hb'0 : b' = 0 := by
+      have h : b' * a ≤ 0 := by
+        have h' := hcross
+        rw [← hb0] at h'
+        simpa using h'
+      rcases eq_or_lt_of_le hb' with h' | h'
+      · exact h'.symm
+      · nlinarith
+    rw [← hb0, hb'0]
+    simp only [mul_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow, zero_div,
+      sub_zero]
+    nlinarith
+  · have hkey : (b / a) ^ 2 * (a' / a - (b' / b) ^ 2) ≤ (a' / a) * (1 - a' / a) :=
+      hz_key_core (div_nonneg hb (le_of_lt ha0)) (by rw [div_le_one ha0]; exact hba)
+        (div_nonneg hb' (le_of_lt hb0)) (by rw [div_le_div_iff₀ hb0 ha0]; linarith [hcross])
+        (by rw [div_le_one ha0]; exact haa) (by
+          have h1 : b * (1 - b' / b) = b - b' := by
+            rw [mul_sub, mul_one, mul_div_cancel₀ b' (ne_of_gt hb0)]
+          have h2 : a * (1 - a' / a) = a - a' := by
+            rw [mul_sub, mul_one, mul_div_cancel₀ a' (ne_of_gt ha0)]
+          have h3 : b * (1 - b' / b) ≤ a * (1 - a' / a) := by linarith
+          have h4 := div_le_div_of_nonneg_right h3 (le_of_lt ha0)
+          have e1 : b * (1 - b' / b) / a = (b / a) * (1 - b' / b) := by ring
+          have e2 : a * (1 - a' / a) / a = 1 - a' / a := by
+            rw [mul_sub, mul_one, mul_div_cancel₀ a' (ne_of_gt ha0), sub_div,
+              div_self (ne_of_gt ha0)]
+          rw [e1, e2] at h4
+          exact h4)
+    -- clear the divisions: the key inequality is equivalent to
+    -- `b²a' - b'²a ≤ a·a'·(a-a')`
+    have hMid : b ^ 2 * a' - b' ^ 2 * a ≤ a * (a' * (a - a')) := by
+      have h1 : a ^ 2 * ((b / a) ^ 2 * (a' / a - (b' / b) ^ 2)) = b ^ 2 * (a' / a) - b' ^ 2 := by
+        field_simp; try ring
+      have h2 : a ^ 2 * ((a' / a) * (1 - a' / a)) = a' * (a - a') := by
+        field_simp; try ring
+      have h3 := mul_le_mul_of_nonneg_left hkey (sq_nonneg a)
+      rw [h1, h2] at h3
+      have h4 : b ^ 2 * (a' / a) - b' ^ 2 = (b ^ 2 * a' - b' ^ 2 * a) / a := by
+        field_simp; try ring
+      rw [h4] at h3
+      have h5 := mul_le_mul_of_nonneg_right h3 (le_of_lt ha0)
+      rw [div_mul_cancel₀ _ (ne_of_gt ha0)] at h5
+      linarith [h5]
+    have hcleared : d * (b ^ 2 * a' - b' ^ 2 * a) ≤ k * a * a' * (a - a') := by
+      have hd0 : 0 ≤ d := hd
+      have hnn : 0 ≤ a * (a' * (a - a')) :=
+        mul_nonneg (le_of_lt ha0) (mul_nonneg (le_of_lt ha) (by linarith))
+      have h1 : d * (b ^ 2 * a' - b' ^ 2 * a) ≤ d * (a * (a' * (a - a'))) :=
+        mul_le_mul_of_nonneg_left hMid hd0
+      have h2 : d * (a * (a' * (a - a'))) ≤ k * (a * (a' * (a - a'))) :=
+        mul_le_mul_of_nonneg_right hdk hnn
+      nlinarith [h1, h2]
+    have hL : k * a' - d * b' ^ 2 / a' = (k * a' * a' - d * b' ^ 2) / a' := by
+      field_simp; try ring
+    have hR : k * a - d * b ^ 2 / a = (k * a * a - d * b ^ 2) / a := by
+      field_simp; try ring
+    rw [hL, hR, div_le_div_iff₀ ha ha0]
+    nlinarith [hcleared]
+
 end T0EKR.Proofs
 
