@@ -116,11 +116,12 @@ so a sign/typo error in the statement would break the build.
 `c_j = C(k−j,k−i)·C(n−i−j,k−i)` for `0 ≤ j ≤ i` (and `0` for `j > i`) still needs two layers that do not exist
 in the repo yet:
 
-1. **The eigen-decomposition layer.** `E_j := F_j ⊓ (F_{j-1})ᵀ^⊥` needs the explicit `F_j = span{u_S : |S| = j}`
-   with `F_{j-1} ≤ F_j` (`V_i = F_i`), the orthogonal complement w.r.t. `⟨f,g⟩ = Σ_A f A · g A` on the `k`-th
-   layer, and `E_j = F_j ⊓ ker(A − λ_j)` or the equivalent `V_j = ⊕_{ℓ≤j} E_ℓ`. `F_i` is defined here, `E_j`
-   and the decomposition are not (the sibling branch `w7/t0spec/M3_JohnsonScheme_Spectral.lean` has `V`-form
-   results and the `A`-scalar on `V_i/V_{i-1}`, but its own §5 records the same `V_i = F_i` TODO).
+1. **The eigen-decomposition layer.** `E_j := F_j ⊓ (F_{j-1})^⊥` w.r.t. the layer inner product
+   `⟨f,g⟩ = Σ_A f A · g A`: `F_j = span{u_S : |S| = j}` is defined here and `F_{j-1} ≤ F_j` now follows from
+   `starFiltration_eq_starSpan` (§3), but the inner product, the orthogonal complement and the decomposition
+   `V_j = ⊕_{ℓ≤j} E_ℓ` (or `E_j = F_j ⊓ ker(A − λ_j)`) are not built yet. The sibling branch
+   `w7/t0spec/M3_JohnsonScheme_Spectral.lean` has `V`-form `A`-scalar results on `V_i/V_{i-1}` that should be
+   liftable once the inner-product layer exists.
 2. **The `E_j` step of the (6.11) argument**, i.e. the paper's `ℓ < j ⇒ W_{ℓ,j} u = 0`: for `v ∈ E_j` written as
    `v = W_{j,k}ᵀ u`, one must know `W_{ℓ,j} u = 0` for `ℓ < j`, which is the statement that `u ⊥ ` the row space
    of `W_{ℓ,j}` ("`F_ℓ` and the ℓ-disjointness matrix `W^{ℓ,j}` have the same row space"), a star-design /
