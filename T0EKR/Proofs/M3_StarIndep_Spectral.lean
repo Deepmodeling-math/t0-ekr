@@ -159,9 +159,12 @@ source layer (otherwise no `k`-set contains an `i`-set at all and the transform 
 `i + k ≤ |U|`, which is what makes the induction available — after the difference trick the
 remaining problem lives on `U \ {u,v}` and reads `(i−1) + (k−1) ≤ |U| − 2`.
 
-The hypothesis `i + k ≤ |U|` is *necessary*: the no-go witness of `M3_JohnsonScheme.lean`
-(`stars_dependent_four_three_two`, `(n,k,i) = (4,3,2)`) violates it and gives a non-trivial
-kernel vector. -/
+The hypothesis `i + k ≤ |U|` cannot be dropped when `i < k`: the no-go witness of
+`M3_JohnsonScheme.lean` (`stars_dependent_four_three_two`, `(n,k,i) = (4,3,2)`) violates it and
+gives a non-trivial kernel vector; a numerical sweep for `n ≤ 11` confirms that for `i < k`
+injectivity holds exactly on `i + k ≤ n`.  (For `i = k` the map is the identity — every `k`-set
+contains itself and no other `k`-set — so injectivity there is trivial; the theorem is therefore
+stated with the sufficient hypothesis `i + k ≤ |U|`, not as an `iff`.) -/
 private theorem zeta_inj (i : ℕ) : ∀ (U : Finset α) (k : ℕ) (x : Finset α → ℚ),
     (∀ S, x S ≠ 0 → S ⊆ U ∧ S.card = i) →
     (∀ A, A ⊆ U → A.card = k → (∑ S ∈ U.powersetCard i, if S ⊆ A then x S else 0) = 0) →
