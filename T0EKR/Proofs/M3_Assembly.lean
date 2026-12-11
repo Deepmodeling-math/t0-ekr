@@ -1843,4 +1843,135 @@ private theorem lemma_3_3_strict {n k d : ℕ} (_hdk : d < k) (hdn : d ≤ n) (h
   have hval := degree_form_expand (n := n) (k := k) (d := d) hdn hUnif hQ
   linarith [hpos, hval]
 
+/-! ## 8. Assembly: the final step of Huang–Zhang's Theorem 1.1
+
+The paper's argument ends by combining Lemma 3.2 and Lemma 3.3 into
+
+```
+0 < ( |F| − C(n−1,k−1) ) · ( |F| − C(n−d−1,k−d−1)·C(n,d)/C(k,d) )        (★)
+```
+
+using three "claims" (Claim 1: the `‖~h_0‖²` coefficient is `n(k−d)/(k(n−d))·b₀ > 0`; Claim 2:
+`b_i ≤ a_i b_1/a_1` for `2 ≤ i ≤ d`; Claim 3: `f − b_1 c/a_1 = (2kn−dk−dn)/(k(n−d))·t·C(n−d,d)C(k,d)`)
+together with `‖~h_0‖² = |F|²/C(n,k)` (proved in §5 above) and `‖~h_i‖² ≥ 0`.
+
+Here we formalise
+
+* `hz_star_step` — the pure order-theoretic core of (★) ⟹ `|F| > C(n−1,k−1)`;
+* `m3_2_final_step` — (★) + the `d`-degree hypothesis + Erdős–Ko–Rado (milestone M2, still OPEN,
+  supplied as the hypothesis `hEKR`) give `False`, i.e. `M3_HigherDegreeProp` **modulo (★)**;
+* `m3_2_reduction_of_gaps` — the conditional chain: all of Huang–Zhang's spectral inputs that we
+  *have* proved (Lemma 3.2; the elementary half of Lemma 3.3 incl. its strict form; `‖~h_0‖²`;
+  the double counting; the disjoint-pair counts) are wired together, and the only remaining inputs
+  are named explicitly as hypotheses:
+  - `hGapA1` — **the spectral half of Lemma 3.3**: `D^T M D = Σ_{j≤d} b_j ‖~h_j‖²`
+    (Lemma A.1 for `j ≥ 1` + Lemma A.2 of the paper);
+  - `hGapComb` — the paper's final arithmetic combination (Claims 1–3 + the substitution
+    `‖~h_0‖² = |F|²/C(n,k)`), stated as the pure-`ℚ` implication it is;
+  - `hEKR` — the classical Erdős–Ko–Rado bound `|F| ≤ C(n−1,k−1)` (milestone M2).
+
+Each of the three is a precisely stated, satisfiable proposition, and each is flagged in the wave-9
+report as **not proved**.  This is the assembly layer: once `hGapA1` (Lemma A.1 at `j ≥ 1`) is
+closed in a sibling branch, only `hGapComb` (pure arithmetic) and `hEKR` (M2) remain. -/
+
+/-- **The final step of (★).**  From `B < x` and `0 < (x − A)(x − B)` conclude `A < x`. -/
+private theorem hz_star_step {x A B : ℚ} (hx : B < x) (h : 0 < (x - A) * (x - B)) : A < x := by
+  have h1 : 0 < x - B := sub_pos.mpr hx
+  have h2 : 0 < x - A := by
+    have := mul_pos h (inv_pos.mpr h1)
+    rwa [mul_assoc, mul_inv_cancel₀ (ne_of_gt h1), mul_one] at this
+  exact sub_pos.mp h2
+
+/-- **(★) + the `d`-degree hypothesis + Erdős–Ko–Rado rule out `F`** — the paper's last paragraph.
+`hEKR` is the (still unproved) classical EKR bound of milestone M2. -/
+private theorem m3_2_final_step {n k d : ℕ} (hdk : d < k) (hn : 2 * k + 2 * d - 3 ≤ n)
+    {F : Finset (Finset (Fin n))} (hUnif : IsUniformFamily k F)
+    (hDeg : ∀ D ∈ T0EKR.uniformSubsets n d, Nat.choose (n - d - 1) (k - d - 1) < T0EKR.subsetDegree F D)
+    (hEKR : (F.card : ℚ) ≤ ((Nat.choose (n - 1) (k - 1) : ℕ) : ℚ))
+    (hstar : 0 < ((F.card : ℚ) - ((Nat.choose (n - 1) (k - 1) : ℕ) : ℚ)) * ((F.card : ℚ) - (((Nat.choose n d : ℕ) : ℚ) * ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ) / ((Nat.choose k d : ℕ) : ℚ)))) :
+    False := by
+  have hlb := hz_degree_lower_bound (n := n) (k := k) (d := d) hn hdk hUnif hDeg
+  have hkd_pos : (0 : ℚ) < ((Nat.choose k d : ℕ) : ℚ) := by
+    have : 0 < Nat.choose k d := Nat.choose_pos (by omega)
+    exact_mod_cast this
+  have hBltx : ((Nat.choose n d : ℕ) : ℚ) * ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ) / ((Nat.choose k d : ℕ) : ℚ) < (F.card : ℚ) := by
+    rw [div_lt_iff₀ hkd_pos]
+    have hcast : ((Nat.choose n d * Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ)
+        < ((F.card * Nat.choose k d : ℕ) : ℚ) := by exact_mod_cast hlb
+    push_cast at hcast
+    linarith [hcast]
+  have hx := hz_star_step hBltx hstar
+  linarith
+
+/-- **The M3.2 assembly chain, conditional on the two named gaps.**  All spectral inputs proved in
+this file (Lemma 3.2, the elementary + strict halves of Lemma 3.3, `‖~h_0‖² = |F|²/C(n,k)`, the
+disjoint-pair counts, the double counting) are wired together; the hypotheses `hGapA1`, `hGapComb`,
+`hEKR` are exactly the inputs that are not proved (see the section comment). -/
+private theorem m3_2_reduction_of_gaps {n k d : ℕ} (hd3 : 3 ≤ d) (hdk : d < k)
+    (hn : 2 * k + 2 * d - 3 ≤ n)
+    {F : Finset (Finset (Fin n))} (hUnif : IsUniformFamily k F) (hInt : IsIntersecting F)
+    (hDeg : ∀ D ∈ T0EKR.uniformSubsets n d, Nat.choose (n - d - 1) (k - d - 1) < T0EKR.subsetDegree F D)
+    {hf : ℕ → Finset (Fin n) → ℚ}
+    (hfi : ∀ i ≤ k, hf i ∈ kneserEigenspace n k i)
+    (hfeq : indicatorFun F = ∑ i ∈ Finset.range (k + 1), hf i)
+    (horth : ∀ i ≤ k, ∀ j ≤ k, i ≠ j → layerIP n k (hf i) (hf j) = 0)
+    (hnorm : ∑ i ∈ Finset.range (k + 1), layerIP n k (hf i) (hf i) = (F.card : ℚ))
+    (hEKR : (F.card : ℚ) ≤ ((Nat.choose (n - 1) (k - 1) : ℕ) : ℚ))
+    (hGapA1 : degreeQuadForm n d F
+      = ∑ j ∈ Finset.range (d + 1), hzB n k d j * layerIP n k (hf j) (hf j))
+    (hGapComb : ∀ w : ℕ → ℚ,
+      (0 ≥ - ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) * (F.card : ℚ) + ∑ i ∈ Finset.range (d + 1), hzA n k d i * w i) →
+      (0 < (∑ j ∈ Finset.range (d + 1), hzB n k d j * w j)
+            - 2 * ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ) * ((Nat.choose (n - d) d : ℕ) : ℚ) * ((Nat.choose k d : ℕ) : ℚ) * (F.card : ℚ) + ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ) ^ 2 * ((Nat.choose n d : ℕ) : ℚ) * ((Nat.choose (n - d) d : ℕ) : ℚ)) →
+      (∀ i, 0 ≤ w i) →
+      w 0 = (F.card : ℚ) ^ 2 / (Nat.choose n k : ℚ) →
+      0 < ((F.card : ℚ) - ((Nat.choose (n - 1) (k - 1) : ℕ) : ℚ)) * ((F.card : ℚ) - (((Nat.choose n d : ℕ) : ℚ) * ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ) / ((Nat.choose k d : ℕ) : ℚ)))) :
+    False := by
+  have hn1 : 2 * k + 1 ≤ n := by omega
+  have hd1 : 1 ≤ d := by omega
+  have hdn : d ≤ n := by omega
+  have h2d : 2 * d ≤ n := by omega
+  have h32 := lemma_3_2 (n := n) (k := k) (d := d) hd1 hdk hn1 hUnif hInt hfi hfeq horth hnorm
+  have h32' : 0 ≥ - ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) * (F.card : ℚ)
+      + ∑ i ∈ Finset.range (d + 1), hzA n k d i * layerIP n k (hf i) (hf i) := by
+    simpa only [hzA] using h32
+  have h33 := lemma_3_3_strict (n := n) (k := k) (d := d) hdk hdn h2d hUnif hDeg hGapA1
+  have hw0 := h0_norm_sq (n := n) (k := k) (by omega) hUnif hfi hfeq horth
+  have hnn : ∀ i, 0 ≤ layerIP n k (hf i) (hf i) := fun i => layerIP_self_nonneg _
+  have hstar := hGapComb (fun i => layerIP n k (hf i) (hf i)) h32' h33 hnn hw0
+  exact m3_2_final_step hdk hn hUnif hDeg hEKR hstar
+
+/-! ## 9. Non-vacuity witnesses
+
+`lemma_3_2` is stated for projection data `hf`; we check that this data always exists in the target
+regime (`projection_norm_decomposition` supplies it for any `k`-uniform family with `2k < n`), so
+the Lemma 3.2 inequality is a genuine statement about every `2`-uniform intersecting family in
+`Fin 5` (not an empty one).  This also exercises the wiring
+`projection_norm_decomposition → lemma_3_2`. -/
+private example (F : Finset (Finset (Fin 5))) (hF : ∀ B ∈ F, B.card = 2) (hInt : IsIntersecting F) :
+    ∃ hf : ℕ → Finset (Fin 5) → ℚ,
+      (∀ i ≤ 2, hf i ∈ kneserEigenspace 5 2 i) ∧
+      indicatorFun F = ∑ i ∈ Finset.range 3, hf i ∧
+      (∀ i ≤ 2, ∀ j ≤ 2, i ≠ j → layerIP 5 2 (hf i) (hf j) = 0) ∧
+      (∑ i ∈ Finset.range 3, layerIP 5 2 (hf i) (hf i)) = (F.card : ℚ) ∧
+      (0 ≥ - ((((2 - 1 : ℕ) : ℚ) / ((5 - 2 : ℕ) : ℚ)) * ((Nat.choose (5 - 2) 2 : ℕ) : ℚ)) * (F.card : ℚ)
+        + ∑ i ∈ Finset.range 2,
+            ((((((2 - 1 : ℕ) : ℚ) / ((5 - 2 : ℕ) : ℚ)) * ((Nat.choose (5 - 2) 2 : ℕ) : ℚ)) + (-1 : ℚ) ^ i * ((Nat.choose (5 - 2 - i) (2 - i) : ℕ) : ℚ))
+              * layerIP 5 2 (hf i) (hf i))) := by
+  obtain ⟨hf, hfi, hfeq, horth, hsum, hnn⟩ :=
+    projection_norm_decomposition (n := 5) (k := 2) (by norm_num) hF
+  have horth' : ∀ i ≤ 2, ∀ j ≤ 2, i ≠ j → layerIP 5 2 (hf i) (hf j) = 0 :=
+    fun i hi j hj hij => horth i (Finset.mem_range.mpr (by omega)) j
+      (Finset.mem_range.mpr (by omega)) hij
+  exact ⟨hf, hfi, hfeq, horth', hsum.trans hnn,
+    lemma_3_2 (n := 5) (k := 2) (d := 1) (by norm_num) (by norm_num) (by norm_num)
+      hF hInt hfi hfeq horth' (hsum.trans hnn)⟩
+
+/-- The concrete `t = C(n−d−1,k−d−1)` and the two roots of `(★)` are non-degenerate for a concrete
+parameter triple in the M3.2 regime (`n = 11`, `k = 4`, `d = 3`), so `m3_2_final_step` is not
+vacuous: `C(n−d−1,k−d−1) = C(7,0) = 1`, `C(n,d)/C(k,d) = 165/4`, and `C(n−1,k−1) = C(10,3) = 120`. -/
+private example : Nat.choose (11 - 3 - 1) (4 - 3 - 1) = 1 ∧ Nat.choose (11 - 1) (4 - 1) = 120 ∧
+    Nat.choose 11 3 = 165 ∧ Nat.choose 4 3 = 4 ∧ 3 ≤ 3 ∧ 3 < 4 ∧ 2 * 4 + 2 * 3 - 3 ≤ 11 := by
+  refine ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
+
 end T0EKR.Proofs
