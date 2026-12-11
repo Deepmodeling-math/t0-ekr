@@ -1620,4 +1620,182 @@ private theorem lemma_3_2 {n k d : ℕ} (hd1 : 1 ≤ d) (hdk : d < k) (hn1 : 2 *
   simp only [lam] at hobj ⊢
   linarith [hobj]
 
+/-! ## 7. Huang–Zhang Lemma 3.3 (the large-minimum-`d`-degree quadratic inequality)
+
+Paper statement (`arXiv:2407.14091v1`, Lemma 3.3): if `δ_d(F) ≥ t := C(n−d−1,k−d−1)` then
+
+```
+0 ≤ Σ_{j=0}^{d} (−1)^j C(k−j,d−j) C(n−d−j,d−j) C(n−d−j,k−d) ‖~h_j‖²
+      − 2·t·C(n−d,d)·C(k,d)·|F| + t²·C(n,d)·C(n−d,d)
+```
+
+and strictly if `δ_d(F) > t`.
+
+The paper's proof has two halves.
+
+1. **Elementary half** (formalised here, gap-free): sum `(d_S − t)(d_T − t) ≥ 0` over all ordered
+   disjoint pairs of `d`-subsets; expanding gives
+   `0 ≤ D^T M D − 2t·C(n−d,d)·Σ_{S} d_S + t²·C(n,d)·C(n−d,d)`, i.e.
+   `0 ≤ D^T M D − f·|F| + g` with the paper's `f`, `g`, using the double counting
+   `Σ_{|S|=d} d_S = C(k,d)|F|` (`sum_subsetDegree_eq`) and the counts
+   `#{T : |T|=d, T ∩ S = ∅} = C(n−d,d)` and `#{(S,T) : |S|=|T|=d, S ∩ T = ∅} = C(n,d)C(n−d,d)`.
+   Here `D^T M D = degreeQuadForm n d F = Σ_{S,T disjoint} d_S d_T` is exactly the quadratic form
+   `~hᵀ (W_{d,k}ᵀ W^{d,d} W_{d,k}) ~h` of the paper.
+2. **Spectral half** (assumed, explicitly, as the hypothesis `hQ` of `lemma_3_3`): the paper's
+   rewriting of that quadratic form into `Σ_{j ≤ d} b_j ‖~h_j‖²` with
+   `b_j = (−1)^j C(k−j,d−j) C(n−d−j,d−j) C(n−d−j,k−d)`.  This uses **Lemma A.1** (the eigenvalue
+   of `W_{i,k}ᵀ W_{i,k}` on `E_j`, now available only for `j = 0` in the sibling branch
+   `feat/t0-m3-p`) and **Lemma A.2** (the binomial identity collapsing the double sum).  Only the
+   `j ≥ 1` case of Lemma A.1 is missing, so this half is carried as an explicit hypothesis; the
+   half is *not* claimed as proved.
+
+No dimension count (`dim F_i = C(n,i)`) is used, here or in Lemma 3.2. -/
+
+/-- The quadratic form `D^T M D` of the paper: `Σ_{S,T} [S ∩ T = ∅] d_S d_T` over ordered pairs of
+`d`-subsets (the `d`-degree vector against the `(d,d)`-disjointness matrix). -/
+private def degreeQuadForm (n d : ℕ) (F : Finset (Finset (Fin n))) : ℚ :=
+  ∑ S ∈ T0EKR.uniformSubsets n d, ∑ T ∈ T0EKR.uniformSubsets n d,
+    (if Disjoint S T then (T0EKR.subsetDegree F S : ℚ) * (T0EKR.subsetDegree F T : ℚ) else 0)
+
+/-- **Count of `d`-subsets disjoint from a given `d`-set**: `C(n−d,d)`. -/
+private theorem card_filter_disjoint_uniform {n d : ℕ} (_hdn : d ≤ n) {S : Finset (Fin n)}
+    (hS : S.card = d) :
+    ((T0EKR.uniformSubsets n d).filter (fun T => Disjoint S T)).card = Nat.choose (n - d) d := by
+  have hset : (T0EKR.uniformSubsets n d).filter (fun T => Disjoint S T)
+      = ((Finset.univ : Finset (Fin n)) \ S).powersetCard d := by
+    ext T
+    simp only [Finset.mem_filter, mem_uniformSubsets, Finset.mem_powersetCard]
+    constructor
+    · rintro ⟨hc, hd⟩
+      refine ⟨?_, hc⟩
+      intro x hxT
+      rw [Finset.mem_sdiff]
+      exact ⟨Finset.mem_univ _, fun hxS => (Finset.disjoint_right.mp hd) hxT hxS⟩
+    · rintro ⟨hsub, hc⟩
+      refine ⟨hc, ?_⟩
+      rw [Finset.disjoint_left]
+      intro x hxS hxT
+      have h := hsub hxT
+      rw [Finset.mem_sdiff] at h
+      exact h.2 hxS
+  have hcardS : ((Finset.univ : Finset (Fin n)) \ S).card = n - d := by
+    rw [Finset.card_sdiff, Finset.inter_univ]
+    simp [hS]
+  rw [hset, Finset.card_powersetCard, hcardS]
+
+/-- Summing `g` over the *first* coordinate of the ordered disjoint pairs reduces to
+`C(n−d,d) · Σ_S g S`. -/
+private theorem disjointPairs_sum_fst {n d : ℕ} (hdn : d ≤ n) (g : Finset (Fin n) → ℚ) :
+    (∑ S ∈ T0EKR.uniformSubsets n d, ∑ T ∈ T0EKR.uniformSubsets n d, (if Disjoint S T then g S else 0))
+      = ((Nat.choose (n - d) d : ℕ) : ℚ) * ∑ S ∈ T0EKR.uniformSubsets n d, g S := by
+  have hinner : ∀ S ∈ T0EKR.uniformSubsets n d,
+      (∑ T ∈ T0EKR.uniformSubsets n d, (if Disjoint S T then g S else 0))
+        = ((Nat.choose (n - d) d : ℕ) : ℚ) * g S := by
+    intro S hS
+    rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul]
+    rw [card_filter_disjoint_uniform (n := n) (d := d) hdn (mem_uniformSubsets.mp hS)]
+  rw [Finset.sum_congr rfl hinner, ← Finset.mul_sum]
+
+/-- …and over the *second* coordinate likewise (symmetry of `Disjoint`). -/
+private theorem disjointPairs_sum_snd {n d : ℕ} (hdn : d ≤ n) (g : Finset (Fin n) → ℚ) :
+    (∑ S ∈ T0EKR.uniformSubsets n d, ∑ T ∈ T0EKR.uniformSubsets n d, (if Disjoint S T then g T else 0))
+      = ((Nat.choose (n - d) d : ℕ) : ℚ) * ∑ T ∈ T0EKR.uniformSubsets n d, g T := by
+  rw [Finset.sum_comm]
+  have hfilter : ∀ T : Finset (Fin n),
+      (T0EKR.uniformSubsets n d).filter (fun S => Disjoint S T) = (T0EKR.uniformSubsets n d).filter (fun S => Disjoint T S) := by
+    intro T
+    refine Finset.filter_congr ?_
+    intro S _
+    exact ⟨fun h => h.symm, fun h => h.symm⟩
+  have hinner : ∀ T ∈ T0EKR.uniformSubsets n d,
+      (∑ S ∈ T0EKR.uniformSubsets n d, (if Disjoint S T then g T else 0))
+        = ((Nat.choose (n - d) d : ℕ) : ℚ) * g T := by
+    intro T hT
+    rw [← Finset.sum_filter, hfilter, Finset.sum_const, nsmul_eq_mul]
+    rw [card_filter_disjoint_uniform (n := n) (d := d) hdn (mem_uniformSubsets.mp hT)]
+  rw [Finset.sum_congr rfl hinner, ← Finset.mul_sum]
+
+/-- **Number of ordered disjoint pairs of `d`-subsets**: `C(n,d)·C(n−d,d)`. -/
+private theorem disjointPairCount {n d : ℕ} (hdn : d ≤ n) :
+    (∑ S ∈ T0EKR.uniformSubsets n d, ∑ T ∈ T0EKR.uniformSubsets n d, (if Disjoint S T then (1 : ℚ) else 0))
+      = ((Nat.choose n d : ℕ) : ℚ) * ((Nat.choose (n - d) d : ℕ) : ℚ) := by
+  rw [disjointPairs_sum_fst (n := n) (d := d) hdn (g := fun _ => (1 : ℚ))]
+  have hcard : (∑ S ∈ T0EKR.uniformSubsets n d, (1 : ℚ)) = ((Nat.choose n d : ℕ) : ℚ) := by
+    rw [Finset.sum_const, nsmul_eq_mul, mul_one]
+    congr 1
+    rw [T0EKR.uniformSubsets, Finset.card_powersetCard]
+    simp
+  rw [hcard]
+  ring
+
+/-- Expansion of `Σ_{x,y} [c x y] (a x − t)(b y − t)` into the three constituent sums. -/
+private theorem nested_sum_expand {ι : Type*} (s : Finset ι) (c : ι → ι → Prop)
+    [DecidableRel c] (a b : ι → ℚ) (t : ℚ) :
+    (∑ x ∈ s, ∑ y ∈ s, (if c x y then (a x - t) * (b y - t) else 0))
+      = (∑ x ∈ s, ∑ y ∈ s, (if c x y then a x * b y else 0))
+        - t * ((∑ x ∈ s, ∑ y ∈ s, (if c x y then a x else 0))
+            + (∑ x ∈ s, ∑ y ∈ s, (if c x y then b y else 0)))
+        + t ^ 2 * (∑ x ∈ s, ∑ y ∈ s, (if c x y then (1 : ℚ) else 0)) := by
+  have hinner : ∀ x ∈ s, (∑ y ∈ s, (if c x y then (a x - t) * (b y - t) else 0))
+      = (∑ y ∈ s, (if c x y then a x * b y else 0))
+        - t * (∑ y ∈ s, (if c x y then a x else 0))
+        - t * (∑ y ∈ s, (if c x y then b y else 0))
+        + t ^ 2 * (∑ y ∈ s, (if c x y then (1 : ℚ) else 0)) := by
+    intro x _
+    have hp : ∀ y ∈ s, (if c x y then (a x - t) * (b y - t) else 0)
+        = (if c x y then a x * b y else 0) - t * (if c x y then a x else 0)
+          - t * (if c x y then b y else 0) + t ^ 2 * (if c x y then (1 : ℚ) else 0) := by
+      intro y _
+      by_cases h : c x y
+      · simp only [h, ite_true]
+        ring
+      · simp only [h, ite_false]
+        ring
+    rw [Finset.sum_congr rfl hp, Finset.sum_add_distrib, Finset.sum_sub_distrib,
+      Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.mul_sum, ← Finset.mul_sum]
+  rw [Finset.sum_congr rfl hinner, Finset.sum_add_distrib, Finset.sum_sub_distrib,
+    Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.mul_sum, ← Finset.mul_sum]
+  ring
+
+/-- **Huang–Zhang Lemma 3.3**, with the spectral half (`Lemma A.1`/`A.2`) carried as the explicit
+hypothesis `hQ`.  The elementary half — the sum of the nonnegative quantities
+`(d_S − t)(d_T − t)` over ordered disjoint pairs, its expansion, the double counting
+`Σ_{|S|=d} d_S = C(k,d)|F|` and the two pair counts — is proved here. -/
+private theorem lemma_3_3 {n k d : ℕ} (_hdk : d < k) (hdn : d ≤ n)
+    {F : Finset (Finset (Fin n))} (hUnif : IsUniformFamily k F)
+    (hdeg : ∀ D ∈ T0EKR.uniformSubsets n d, Nat.choose (n - d - 1) (k - d - 1) ≤ T0EKR.subsetDegree F D)
+    {hf : ℕ → Finset (Fin n) → ℚ}
+    (hQ : degreeQuadForm n d F
+      = ∑ j ∈ Finset.range (d + 1), hzB n k d j * layerIP n k (hf j) (hf j)) :
+    0 ≤ (∑ j ∈ Finset.range (d + 1), hzB n k d j * layerIP n k (hf j) (hf j))
+        - 2 * ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ) * ((Nat.choose (n - d) d : ℕ) : ℚ) * ((Nat.choose k d : ℕ) : ℚ) * (F.card : ℚ) + ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ) ^ 2 * ((Nat.choose n d : ℕ) : ℚ) * ((Nat.choose (n - d) d : ℕ) : ℚ) := by
+  have hdegq : ∀ S ∈ T0EKR.uniformSubsets n d, ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ) ≤ (T0EKR.subsetDegree F S : ℚ) := by
+    intro S hS
+    exact_mod_cast hdeg S hS
+  have hQ' : (∑ S ∈ T0EKR.uniformSubsets n d, ∑ T ∈ T0EKR.uniformSubsets n d, (if Disjoint S T then (T0EKR.subsetDegree F S : ℚ) * (T0EKR.subsetDegree F T : ℚ) else 0))
+      = ∑ j ∈ Finset.range (d + 1), hzB n k d j * layerIP n k (hf j) (hf j) := by
+    simpa only [degreeQuadForm] using hQ
+  have hdd : (∑ S ∈ T0EKR.uniformSubsets n d, (T0EKR.subsetDegree F S : ℚ)) = ((Nat.choose k d : ℕ) : ℚ) * (F.card : ℚ) := by
+    rw [← Nat.cast_sum, sum_subsetDegree_eq hUnif]
+    push_cast
+    ring
+  have hnonneg : 0 ≤ ∑ S ∈ T0EKR.uniformSubsets n d, ∑ T ∈ T0EKR.uniformSubsets n d,
+      (if Disjoint S T then ((T0EKR.subsetDegree F S : ℚ) - ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ)) * ((T0EKR.subsetDegree F T : ℚ) - ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ)) else 0) := by
+    refine Finset.sum_nonneg fun S hS => Finset.sum_nonneg fun T hT => ?_
+    by_cases hd : Disjoint S T
+    · rw [ite_eq_left hd]
+      exact mul_nonneg (sub_nonneg.mpr (hdegq S hS)) (sub_nonneg.mpr (hdegq T hT))
+    · rw [ite_eq_right hd]
+  have hexp := nested_sum_expand (T0EKR.uniformSubsets n d) (fun S T => Disjoint S T) (fun S => (T0EKR.subsetDegree F S : ℚ)) (fun T => (T0EKR.subsetDegree F T : ℚ)) ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ)
+  have hfst := disjointPairs_sum_fst (n := n) (d := d) hdn (g := fun S => (T0EKR.subsetDegree F S : ℚ))
+  have hsnd := disjointPairs_sum_snd (n := n) (d := d) hdn (g := fun T => (T0EKR.subsetDegree F T : ℚ))
+  have hcnt := disjointPairCount (n := n) (d := d) hdn
+  have hval : (∑ S ∈ T0EKR.uniformSubsets n d, ∑ T ∈ T0EKR.uniformSubsets n d,
+        (if Disjoint S T then ((T0EKR.subsetDegree F S : ℚ) - ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ)) * ((T0EKR.subsetDegree F T : ℚ) - ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ)) else 0))
+      = (∑ j ∈ Finset.range (d + 1), hzB n k d j * layerIP n k (hf j) (hf j))
+        - 2 * ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ) * ((Nat.choose (n - d) d : ℕ) : ℚ) * ((Nat.choose k d : ℕ) : ℚ) * (F.card : ℚ) + ((Nat.choose (n - d - 1) (k - d - 1) : ℕ) : ℚ) ^ 2 * ((Nat.choose n d : ℕ) : ℚ) * ((Nat.choose (n - d) d : ℕ) : ℚ) := by
+    rw [hexp, hQ', hfst, hsnd, hcnt, hdd]
+    ring
+  linarith [hnonneg, hval]
+
 end T0EKR.Proofs
