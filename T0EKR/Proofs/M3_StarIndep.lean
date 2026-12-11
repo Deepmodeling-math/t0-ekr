@@ -264,4 +264,108 @@ private theorem eq_zero_of_disjointSystem {n i : ℕ} (hni : 2 * i ≤ n)
   rw [hX X (le_trans (Finset.card_le_card (Finset.mem_powerset.mp hX')) (le_of_eq hS))]
   ring
 
+/-! ## 5. Reduction of the general case to the boundary case
+
+The incidence ("association") map `Z_{i,k}` and the *composition identity*
+
+`Z_{k,n−i} ∘ Z_{i,k} = C(n−2i, k−i) · Z_{i,n−i}`
+
+(valid for `i ≤ k` and `i + k ≤ n`) reduce the general injectivity statement
+`Z_{i,k} c = 0 ⇒ c = 0` to the *boundary* case `Z_{i,n−i} c = 0 ⇒ c = 0` proved in §4: a vanishing
+`Z_{i,k} c` makes `Z_{k,n−i}(Z_{i,k} c) = 0`, and the non-zero scalar `C(n−2i, k−i)` then forces
+`Z_{i,n−i} c = 0`.
+
+This is the "window" reduction: `Z_{i,n−i}` is the incidence pairing on the boundary `i + (n−i) = n`,
+which by §4 (complementing the test sets) is exactly the statement that the disjointness matrix of
+`i`-subsets is nonsingular for `n ≥ 2i`. -/
+
+/-- The incidence ("up") map of the Boolean lattice, on the `i`-th layer:
+`(Z_{i,·} c)(A) = Σ_{S ⊆ A, |S| = i} c_S`, the indicator sum of the star coefficients.  This is the
+map whose injectivity is `dim F_i = C(n,i)`. -/
+private def Zmap {n : ℕ} (i : ℕ) (c : Finset (Fin n) → ℚ) (A : Finset (Fin n)) : ℚ :=
+  ∑ S ∈ (layer n i).filter (fun S => S ⊆ A), c S
+
+private theorem Zmap_eq_sum_ite {n i : ℕ} (c : Finset (Fin n) → ℚ) (A : Finset (Fin n)) :
+    Zmap i c A = ∑ S ∈ layer n i, if S ⊆ A then c S else 0 := by
+  classical
+  rw [Zmap, Finset.sum_filter]
+
+/-- **The composition identity `Z_{k,n−i} ∘ Z_{i,k} = C(n−2i, k−i) · Z_{i,n−i}`** (§5).  Reading the
+lhs as the sum of `(Z_{i,k} c)(A)` over all `k`-sets `A ⊆ C`, one exchanges the two sums and counts,
+for each `i`-set `S`, the number `C(|C|−|S|, k−|S|)` of `k`-sets `A` with `S ⊆ A ⊆ C` — the interval
+count of §2 — and `|C| = n − i`, `|S| = i` turn it into the constant `C(n−2i, k−i)`. -/
+private theorem sum_Zmap_eq {n i k : ℕ} {C : Finset (Fin n)} (hC : C.card = n - i)
+    (hik : i ≤ k) (c : Finset (Fin n) → ℚ) :
+    ∑ A ∈ (layer n k).filter (fun A => A ⊆ C), Zmap i c A
+      = (Nat.choose (n - 2 * i) (k - i) : ℚ) * Zmap i c C := by
+  classical
+  have happ : ∀ A, Zmap i c A = ∑ S ∈ layer n i, if S ⊆ A then c S else 0 :=
+    fun A => Zmap_eq_sum_ite c A
+  simp only [happ]
+  rw [Finset.sum_comm]
+  have hterm : ∀ S ∈ layer n i,
+      ∑ A ∈ (layer n k).filter (fun A => A ⊆ C), (if S ⊆ A then c S else 0)
+        = c S * (if S ⊆ C then (Nat.choose (n - i - i) (k - i) : ℚ) else 0) := by
+    intro S hS
+    rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul,
+      card_subsets_between (mem_layer.mp hS) hik, hC, Nat.cast_ite, Nat.cast_zero]
+    ring
+  rw [Finset.sum_congr rfl hterm]
+  have hni : n - i - i = n - 2 * i := by omega
+  rw [hni]
+  have hstep : ∀ S, c S * (if S ⊆ C then (Nat.choose (n - 2 * i) (k - i) : ℚ) else 0)
+      = (if S ⊆ C then c S else 0) * (Nat.choose (n - 2 * i) (k - i) : ℚ) := by
+    intro S
+    by_cases h : S ⊆ C <;> simp [h]
+  rw [Finset.sum_congr rfl (fun S _ => hstep S), ← Finset.sum_mul, mul_comm]
+
+/-- **The bridge between the incidence map and the disjointness system.**  Testing `Z_{i,·}` on the
+complement of `B` tests the disjointness system on `B`:
+`(Z_{i,·} c)(Bᶜ) = Σ_{|S| = i, S ∩ B = ∅} c_S`. -/
+private theorem Zmap_compl_eq_disjointSum {n i : ℕ} (c : Finset (Fin n) → ℚ)
+    (B : Finset (Fin n)) :
+    Zmap i c ((Finset.univ : Finset (Fin n)) \ B) = disjointSum i c B := by
+  classical
+  rw [Zmap_eq_sum_ite, disjointSum_eq_sum_ite]
+  refine Finset.sum_congr rfl fun S _ => ?_
+  by_cases h : S ⊆ (Finset.univ : Finset (Fin n)) \ B
+  · rw [ite_eq_left h, ite_eq_left (Finset.subset_sdiff.mp h).2]
+  · rw [ite_eq_right h,
+      ite_eq_right (fun hd => h (Finset.subset_sdiff.mpr ⟨Finset.subset_univ S, hd⟩))]
+
+/-- **Boundary injectivity of the incidence map**, in the `Z_{i,n−i}` form: if `Z_{i,·} c` vanishes on
+the `(n−i)`-th layer and `n ≥ 2i`, then `c` vanishes on the `i`-th layer. -/
+private theorem Zmap_eq_zero_boundary {n i : ℕ} (hni : 2 * i ≤ n) {c : Finset (Fin n) → ℚ}
+    (h : ∀ C ∈ layer n (n - i), Zmap i c C = 0) :
+    ∀ S, S.card = i → c S = 0 := by
+  refine eq_zero_of_disjointSystem hni fun B hB => ?_
+  have hBcard : B.card = i := mem_layer.mp hB
+  rw [← Zmap_compl_eq_disjointSum c B]
+  refine h _ (mem_layer.mpr ?_)
+  rw [Finset.card_sdiff_of_subset (Finset.subset_univ B), Finset.card_univ, Fintype.card_fin,
+    hBcard]
+
+/-- **`Z_{i,k}` is injective for `i + k ≤ n`** (§5, the main reduction).  Proof: a vanishing
+`Z_{i,k} c` implies `Z_{k,n−i}(Z_{i,k} c) = 0` (each term vanishes), and by the composition identity
+this is `C(n−2i, k−i) · Z_{i,n−i} c`, whose non-zero scalar factor forces `Z_{i,n−i} c = 0`; the
+boundary case `Zmap_eq_zero_boundary` then gives `c = 0`. -/
+private theorem Zmap_injective {n i k : ℕ} (hik : i ≤ k) (hikn : i + k ≤ n)
+    {c : Finset (Fin n) → ℚ} (h : ∀ A ∈ layer n k, Zmap i c A = 0) :
+    ∀ S, S.card = i → c S = 0 := by
+  have hkn : k ≤ n - i := by omega
+  have h2i : 2 * i ≤ n := by omega
+  have hstep : ∀ C ∈ layer n (n - i), Zmap i c C = 0 := by
+    intro C hC
+    have hCcard : C.card = n - i := mem_layer.mp hC
+    have hzero : ∑ A ∈ (layer n k).filter (fun A => A ⊆ C), Zmap i c A = 0 :=
+      Finset.sum_eq_zero fun A hA => h A (Finset.mem_of_mem_filter A hA)
+    rw [sum_Zmap_eq hCcard hik c] at hzero
+    have hK : (Nat.choose (n - 2 * i) (k - i) : ℚ) ≠ 0 := by
+      have hpos : 0 < Nat.choose (n - 2 * i) (k - i) := Nat.choose_pos (by omega)
+      exact_mod_cast hpos.ne'
+    rcases mul_eq_zero.mp hzero with h' | h'
+    · exact absurd h' hK
+    · exact h'
+  exact Zmap_eq_zero_boundary h2i hstep
+
 end T0EKR.Proofs
