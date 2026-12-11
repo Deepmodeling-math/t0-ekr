@@ -520,3 +520,46 @@ private theorem starSpan_finrank {n k i : ℕ} (hik : i ≤ k) (hn : i + k ≤ n
       = Nat.choose n i := by
   rw [finrank_span_eq_card (starVec_linearIndependent hik hn), Fintype.card_finset_len]
   simp
+
+/-! ## 3. Explicit positivity of the Gram entries and of the dual-Hahn eigenvalue, and the
+status of the spectral route
+
+The classical route to `dim F_i = C(n,i)` is spectral: `G_i` lies in the Bose–Mesner algebra of the
+Johnson scheme `J(n,i)` and its eigenvalues are the dual-Hahn values of Lemma A.1,
+`λ_j = C(k−j, k−i)·C(n−i−j, k−i)` (`0 ≤ j ≤ i`; `0` for `j > i`), all of which are **positive**
+when `2k ≤ n` and `i ≤ k`.  The standard statement of the underlying fact is: *the Boolean
+inclusion matrix `In(k,l)` has full row rank whenever `k ≤ l` and `k + l ≤ n`* (Godsil–Meagher,
+*Erdős–Ko–Rado Theorems: Algebraic Approaches*, CUP 2016, §7.2–7.3, Eberlein polynomials and the
+full-row-rank theorem; see also
+<https://arxiv.org/pdf/2212.10824> for the Bose–Mesner / dual-Hahn background).
+The theorems of §2 prove that statement here by an elementary zero-space argument instead, so gap 1
+does not need the eigenmatrix machinery.
+
+What the *spectral* route still needs, stated precisely (gap 2 of the audit — Lemma A.1's
+`j`-level statement, not gap 1): the identification of `E_j = F_j ∩ F_{j−1}^⊥` with the
+`W_{j,k}ᵀ`-image and the Godsil–Meagher expansion
+`W_{i,k}ᵀ W_{j,k} = Σ_{ℓ ≤ j} C(n−i−j, n−k−ℓ)·W_{ℓ,i}ᵀ W_{ℓ,j}` (present as
+`M3_JohnsonScheme_GM611.lean` on the `t0-m3-p` branch) together with `ℓ < j ⇒ W_{ℓ,j} u = 0`
+for `u` in the `E_j`-image.  The arithmetic half of that route is the positivity recorded below. -/
+
+/-- **The dual-Hahn eigenvalue of the star Gram matrix is positive** (`2k ≤ n`, `j ≤ i ≤ k`):
+`C(k−j, k−i) · C(n−i−j, k−i) > 0`.  This is the explicit positivity of Lemma A.1's eigenvalue that
+the spectral route consumes at level `E_j`. -/
+private theorem lemma_ai_eigenvalue_pos {n k i j : ℕ} (h2k : 2 * k ≤ n) (hji : j ≤ i) (hik : i ≤ k) :
+    0 < Nat.choose (k - j) (k - i) * Nat.choose (n - i - j) (k - i) := by
+  refine Nat.mul_pos (Nat.choose_pos (by omega)) (Nat.choose_pos (by omega))
+
+/-- **Wilson's Gram entries are positive** once a `k`-set can contain `S ∪ T`: for `k ≤ n` and
+`|S ∪ T| ≤ k`, `C(n − |S∪T|, k − |S∪T|) > 0`.  In particular every `⟨u_S, u_S⟩` is positive, so
+`G_i` has a positive diagonal (a necessary sanity condition alongside the definiteness of §2). -/
+private theorem gramFun_pos {n k : ℕ} (hkn : k ≤ n) {S T : Finset (Fin n)}
+    (hST : (S ∪ T).card ≤ k) : 0 < GramFun n k S T := by
+  rw [GramFun, ite_eq_left hST]
+  exact Nat.choose_pos (by omega)
+
+/-- `‖u_S‖² = C(n − i, k − i) > 0` for `|S| = i ≤ k ≤ n`. -/
+private theorem layerInner_starVec_self_pos {n k i : ℕ} (hkn : k ≤ n) {S : Finset (Fin n)}
+    (hS : S.card = i) (hik : i ≤ k) :
+    0 < layerInner n k (starVec n k S) (starVec n k S) := by
+  rw [layerInner_starVec_eq_GramFun]
+  exact_mod_cast gramFun_pos hkn (by rw [Finset.union_self, hS]; exact hik)
