@@ -786,5 +786,39 @@ private theorem hz_diff_le {k d i : ℕ} (h3 : 3 ≤ i) (hid : i + 1 ≤ d) (hdk
   rw [hAl1, hBe1, hAl0, hBe0]
   linarith [hkey', e1, e2]
 
-end T0EKR.Proofs
+/-! ## 6. Step ②: `i`-monotonicity at the base case — `hz_A3_i_mono`
 
+At `n₀ = 2k+2d-3` we have `hzS k i n₀ = αᵢ` and `hzT k d i n₀ = βᵢ²/αᵢ`, so the paper's step ②
+`k·S_{i+1} - d·T_{i+1} ≤ k·S_i - d·T_i` is exactly the conclusion of `hz_rat_mono` applied to
+`a = αᵢ`, `a' = αᵢ₊₁`, `b = βᵢ`, `b' = βᵢ₊₁`, whose hypotheses are `hzAl_succ_le` (`a' ≤ a`),
+`hzBe_le_Al` (`b ≤ a`), `hz_diff_le` (`a'-b' ≤ a-b`) and `hz_cross` (`b'a ≤ ba'`). -/
+
+/-- `S_i` at the base case is `αᵢ`. -/
+private theorem hzS_base (k d i : ℕ) : hzS k i (2 * k + 2 * d - 3) = hzAl k d i := by
+  have h : 2 * k + 2 * d - 3 - k - 1 = k + 2 * d - 4 := by omega
+  simp only [hzS, hzAl, hzKA, hzPA, h]
+
+/-- `T_i` at the base case is `βᵢ²/αᵢ`. -/
+private theorem hzT_base (k d i : ℕ) :
+    hzT k d i (2 * k + 2 * d - 3) = (hzBe k d i) ^ 2 / hzAl k d i := by
+  have h1 : 2 * k + 2 * d - 3 - k - 1 = k + 2 * d - 4 := by omega
+  have h2 : 2 * k + 2 * d - 3 - d - 1 = 2 * k + d - 4 := by omega
+  simp only [hzT, hzBe, hzAl, hzKA, hzPA, hzDB, hzQA, h1, h2]
+  field_simp
+
+/-- (**Step ②**) At the base case `n₀ = 2k+2d-3`, `k·S_i - d·T_i` is non-increasing in `i`. -/
+private theorem hz_A3_i_mono {k d i : ℕ} (h3 : 3 ≤ i) (hid : i + 1 ≤ d) (hdk : d < k) :
+    hzf k d (i + 1) (2 * k + 2 * d - 3) ≤ hzf k d i (2 * k + 2 * d - 3) := by
+  have hi : 1 ≤ i := by omega
+  have hid' : i ≤ d := by omega
+  have h1 : 1 ≤ i + 1 := by omega
+  rw [hzf, hzf, hzS_base, hzS_base, hzT_base, hzT_base]
+  simpa only [mul_div_assoc] using
+    (hz_rat_mono (a := hzAl k d i) (a' := hzAl k d (i + 1)) (b := hzBe k d i)
+      (b' := hzBe k d (i + 1)) (k := (k : ℚ)) (d := (d : ℚ))
+      (hzAl_pos hi hid' hdk) (hzAl_pos h1 (by omega) hdk)
+      (hzAl_succ_le hi hid hdk) (le_of_lt (hzBe_pos hi hid' hdk)) (hzBe_le_Al hi hid' hdk)
+      (le_of_lt (hzBe_pos h1 (by omega) hdk)) (hz_diff_le h3 hid hdk) (hz_cross hi hid hdk)
+      (Nat.cast_nonneg k) (Nat.cast_nonneg d) (by exact_mod_cast le_of_lt hdk))
+
+end T0EKR.Proofs
