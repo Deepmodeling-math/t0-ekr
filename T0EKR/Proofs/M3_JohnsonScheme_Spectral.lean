@@ -33,10 +33,14 @@ spectral infrastructure, so this file builds the minimal replacement:
   `(−1)^{|S|} C(n−k−|S|, k−|S|)`, and all other terms are supported on *proper* subsets of `S`;
   this is exactly the statement that `A` acts on `F_i / F_{i−1}` as the scalar
   `(−1)^i C(n−k−i, k−i)` — the §0 spectral input of the blueprint.
-* **§4** lifts this to the linear-algebra layer: the filtration
-  `V i = span{u_S : |S| ≤ i}` (contained in the blueprint's `F_i = span{u_S : |S| = i}`, the
-  equality being a binomial fact recorded as a TODO in §5), `A` as a `ℚ`-linear map, invariance
-  `A (V i) ≤ V i`, and the "scalar modulo `V (i−1)`" statement.
+* **§4** lifts this to the linear-algebra layer: the filtration `V i = span{u_S : |S| ≤ i}`,
+  `A` as a `ℚ`-linear map, invariance `A (V i) ≤ V i`, and the "scalar modulo `V (i−1)`" statement.
+* **§5** closes the last gap of the filtration bookkeeping: for `i ≤ k` the filtration `V i`
+  **equals** the blueprint's graded piece `F_i = span{u_S : |S| = i}`, via the inversion identity
+  `Σ_{T ⊇ S, |T| = i} u_T = C(k−|S|, i−|S|) · u_S` and the nonvanishing of that binomial.  Hence
+  also `V (i−1) ⊔ span{u_S : |S| = i} = V i`.
+* **§6** defines the eigenspace layer `E_i := V i ⊓ ker (A − λ_i)`, `λ_i = (−1)^i C(n−k−i, k−i)`,
+  and proves `A` is the scalar `λ_i` on it (plus `A`-invariance of `E_i`).
 
 Everything is `private`: M3.2 is not assembled, and `scripts/verify_pr.py` forbids unregistered
 public declarations in `Proofs/`.  No milestone binding is declared.
@@ -508,24 +512,196 @@ private theorem kneserOp_starFun_sub_smul_mem {n k : ℕ} {S : Finset (Fin n)} (
     fun hc => hR.2 (Finset.eq_of_subset_of_card_le hR.1 (by omega))
   omega
 
-/-! ## 5. Gap note (NOT proved here)
+/-! ## 5. The graded piece: `V i = span{u_S : |S| = i}` for `i ≤ k`
 
-* **Equality of the two filtrations.**  `starFiltration n k i` is `span{u_S : |S| ≤ i}`, while the
-  blueprint's `F_i` is `span{u_S : |S| = i}`.  They coincide when `k ≥ i`, because on the `k`-th
-  layer `Σ_{|S| = i} u_S = C(k, i) · u_∅` and `Σ_{S ∋ a, |S| = i} u_S = C(k−1, i−1) · u_a`; the
-  division by those (nonzero) binomials needs `0 < C(k−1,i−1)`.  TODO:
-  `starFiltration n k i = Submodule.span ℚ (Set.range (fun S : {S // S.card = i} => starFun n k S.1))`
-  for `i ≤ k`.  Bookkeeping, not mathematics.
-* **The scalar statement modulo the previous layer** is DONE: see
-  `kneserOp_starFun_sub_smul_mem` in §4 (it is the §5 item listed by the previous wave as a TODO).
-  What is still missing to state it in the blueprint's own words is only the identification
-  `V i = span{u_S : |S| = i}` (the previous bullet), i.e. `A` on `F_i/F_{i−1}` rather than on
-  `V i/V (i−1)`.
+This closes the §4 TODO: the *honest* filtration `V i = span{u_S : |S| ≤ i}` is already equal to
+the blueprint's `F_i = span{u_S : |S| = i}` as soon as `i ≤ k`.  The reason is the inversion
+identity
+
+```
+Σ_{T ⊇ S, |T| = i} u_T = C(k − |S|, i − |S|) · u_S          (|S| ≤ i ≤ k)
+```
+
+of functions on the `k`-th layer: evaluated at a `k`-set `B` both sides count/denote
+`C(k − |S|, i − |S|)` when `S ⊆ B` and vanish otherwise.  The binomial is **positive** for
+`i ≤ k`, so it can be divided out, and every `u_S` with `|S| < i` is a rational combination of the
+`u_T` with `|T| = i`.  Hence `V i ≤ F_i`, while `F_i ≤ V i` is immediate; the two filtrations are
+equal, which is exactly the accounting identity `V (i−1) ⊔ span{u_S : |S| = i} = V i`. -/
+
+/-- The `i`-th *graded* piece of the star filtration: the blueprint's `F_i = span{u_S : |S| = i}`. -/
+private def starGraded (n k i : ℕ) : Submodule ℚ (Finset (Fin n) → ℚ) :=
+  Submodule.span ℚ (Set.range (fun S : {S : Finset (Fin n) // S.card = i} => starFun n k S.1))
+
+private theorem starFun_mem_graded {n k i : ℕ} {S : Finset (Fin n)} (hS : S.card = i) :
+    starFun n k S ∈ starGraded n k i :=
+  Submodule.subset_span ⟨⟨S, hS⟩, rfl⟩
+
+/-- The graded piece is contained in the filtration: `|S| = i` implies `|S| ≤ i`. -/
+private theorem starGraded_le_starFiltration (n k i : ℕ) :
+    starGraded n k i ≤ starFiltration n k i := by
+  refine Submodule.span_le.mpr ?_
+  rintro _ ⟨⟨S, hS⟩, rfl⟩
+  exact starFun_mem_filtration (le_of_eq hS)
+
+/-- Bookkeeping: `{T : |T| = i, S ⊆ T, T ⊆ B}` is the same as "`S`-containing `i`-subsets of `B`",
+i.e. the `i`-th powerset-card layer of `B` filtered by `S ⊆ ·`. -/
+private theorem filter_uniformSubsets_subset_eq_powersetCard {n i : ℕ} {S B : Finset (Fin n)} :
+    ((T0EKR.uniformSubsets n i).filter (fun T => S ⊆ T)).filter (fun T => T ⊆ B)
+      = (B.powersetCard i).filter (fun T => S ⊆ T) := by
+  ext T
+  simp only [Finset.mem_filter, mem_uniformSubsets, Finset.mem_powersetCard]
+  tauto
+
+/-- **The inversion identity.**  For `|S| ≤ i`, the sum of the star indicators `u_T` over the
+`i`-sets `T ⊇ S` is the binomial multiple `C(k − |S|, i − |S|) · u_S` of `u_S` (functions on the
+`k`-th layer; both sides vanish off it).  For `i ≤ k` the binomial is nonzero, so this inverts the
+`u_T ↦ Σ` triangular relation. -/
+private theorem sum_starFun_graded {n k i : ℕ} {S : Finset (Fin n)} (hS : S.card ≤ i) :
+    (∑ T ∈ (T0EKR.uniformSubsets n i).filter (fun T => S ⊆ T), starFun n k T)
+      = ((Nat.choose (k - S.card) (i - S.card) : ℚ)) • starFun n k S := by
+  funext B
+  rw [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+  by_cases hB : B.card = k
+  · trans ((((T0EKR.uniformSubsets n i).filter (fun T => S ⊆ T)).filter
+        (fun T => T ⊆ B)).card : ℚ)
+    · have hsum : (∑ T ∈ (T0EKR.uniformSubsets n i).filter (fun T => S ⊆ T), starFun n k T B)
+          = ∑ T ∈ (T0EKR.uniformSubsets n i).filter (fun T => S ⊆ T),
+              (if T ⊆ B then (1 : ℚ) else 0) :=
+        Finset.sum_congr rfl fun T _ => starFun_eq_ite hB
+      rw [hsum, Finset.sum_boole]
+    · by_cases hSB : S ⊆ B
+      · rw [filter_uniformSubsets_subset_eq_powersetCard,
+          Finset.card_filter_powersetCard_subset S B i hSB hS, hB, starFun_eq_ite hB,
+          ite_eq_left hSB, mul_one]
+      · have hempty : (((T0EKR.uniformSubsets n i).filter (fun T => S ⊆ T)).filter
+            (fun T => T ⊆ B)) = ∅ := by
+          refine Finset.eq_empty_iff_forall_notMem.mpr fun T hT => ?_
+          rw [Finset.mem_filter, Finset.mem_filter] at hT
+          exact hSB (hT.1.2.trans hT.2)
+        rw [hempty, Finset.card_empty, Nat.cast_zero, starFun_eq_ite hB, ite_eq_right hSB, mul_zero]
+  · have hzero : (∑ T ∈ (T0EKR.uniformSubsets n i).filter (fun T => S ⊆ T), starFun n k T B) = 0 :=
+      Finset.sum_eq_zero fun T _ => starFun_eq_zero_of_card_ne hB
+    rw [hzero, starFun_eq_zero_of_card_ne hB, mul_zero]
+
+/-- Every `u_S` with `|S| ≤ i ≤ k` lies in the graded piece `span{u_T : |T| = i}`: the inversion
+identity exhibits `C(k−|S|, i−|S|) • u_S` as a combination of the generators `u_T` (`|T| = i`),
+and `C(k−|S|, i−|S|) ≠ 0` because `|S| ≤ i ≤ k`. -/
+private theorem starFun_mem_graded_of_le {n k i : ℕ} {S : Finset (Fin n)}
+    (hS : S.card ≤ i) (hik : i ≤ k) :
+    starFun n k S ∈ starGraded n k i := by
+  have hc : ((Nat.choose (k - S.card) (i - S.card) : ℚ)) ≠ 0 := by
+    have hpos : 0 < Nat.choose (k - S.card) (i - S.card) :=
+      Nat.choose_pos (by omega)
+    exact_mod_cast hpos.ne'
+  have hmem : ((Nat.choose (k - S.card) (i - S.card) : ℚ)) • starFun n k S
+      ∈ starGraded n k i := by
+    rw [← sum_starFun_graded hS]
+    refine Submodule.sum_mem _ fun T hT => ?_
+    exact starFun_mem_graded (mem_uniformSubsets.mp (Finset.mem_filter.mp hT).1)
+  exact (inv_smul_smul₀ hc (starFun n k S)) ▸ (Submodule.smul_mem _ _ hmem)
+
+/-- **The filtration equals its top graded piece / the accounting identity `V i = F i`.**
+For `i ≤ k` the star filtration `V i = span{u_S : |S| ≤ i}` coincides with the blueprint's
+`F_i = span{u_S : |S| = i}`.  Equivalently `V (i−1) ⊔ span{u_S : |S| = i} = V i`. -/
+private theorem starFiltration_eq_starGraded {n k i : ℕ} (hik : i ≤ k) :
+    starFiltration n k i = starGraded n k i :=
+  le_antisymm
+    (by
+      refine Submodule.span_le.mpr ?_
+      rintro _ ⟨⟨S, hS⟩, rfl⟩
+      exact starFun_mem_graded_of_le hS hik)
+    (starGraded_le_starFiltration n k i)
+
+/-- **The accounting identity in `⊔` form**: the previous layer together with the `i`-th graded
+piece spans `V i`. -/
+private theorem starFiltration_sup_graded {n k i : ℕ} (hik : i ≤ k) :
+    starFiltration n k (i - 1) ⊔ starGraded n k i = starFiltration n k i := by
+  have h1 : starFiltration n k (i - 1) ≤ starGraded n k i := by
+    rw [← starFiltration_eq_starGraded hik]
+    exact starFiltration_mono (Nat.pred_le i)
+  rw [sup_eq_right.mpr h1]
+  exact (starFiltration_eq_starGraded hik).symm
+
+/-! ### Non-vacuity witnesses for §5 -/
+
+/-- Concrete nonzero evaluation: the identity is not vacuous — the `|S| < i` case really moves
+mass, `(Σ_{T ⊇ {0}, |T|=2} u_T)({0,1,2}) = 2 ≠ 0`. -/
+private example :
+    (∑ T ∈ (T0EKR.uniformSubsets 4 2).filter (fun T => ({0} : Finset (Fin 4)) ⊆ T),
+        starFun 4 3 T) ({0, 1, 2} : Finset (Fin 4)) = 2 := by
+  rw [sum_starFun_graded (S := ({0} : Finset (Fin 4))) (i := 2) (by decide)]
+  rw [Pi.smul_apply, smul_eq_mul]
+  norm_num
+  decide
+
+private example : starFun 4 3 ({0} : Finset (Fin 4)) ∈ starGraded 4 3 2 :=
+  starFun_mem_graded_of_le (by decide) (by decide)
+
+private example : starFiltration 4 3 2 = starGraded 4 3 2 :=
+  starFiltration_eq_starGraded (by decide)
+
+/-! ## 6. The eigenspace layer `E_i := V i ⊓ ker (A − λ_i)`
+
+With the graded identity in hand one can *define* the `i`-th layer without any Gram–Schmidt or
+orthogonal projection, purely as an exact eigenvector condition: `E_i := V i ⊓ ker (A − λ_i)` with
+the scalar `λ_i = (−1)^i C(n − k − i, k − i)`.  On `E_i` the Kneser operator `A` is then literally
+the scalar `λ_i`.
+
+**Caveat (deliberately not claimed).**  This is a *definition*, and no attempt is made here to
+identify it with the blueprint's true eigenspace layer `E_i = F_i ∩ F_{i−1}^⊥`
+(`dim E_i = C(n,i) − C(n,i−1)`).  That identification needs the spectral decomposition — that the
+spectrum of `A` is exactly `{λ_0, …, λ_k}` with the `λ_j` pairwise distinct, equivalently the
+dimension count `dim E_i = C(n,i) − C(n,i−1)` — which is not proved in this file.  The honest
+"quotient-layer" substitute is `V i ⊓ (A − λ_i)⁻¹ V (i−1)`, for which §4 and §5 already supply
+every input. -/
+
+/-- The scalar eigenvalue attached to the `i`-th layer:
+`λ_i = (−1)^i · C(n − k − i, k − i)`. -/
+private def kneserEigenvalue (n k i : ℕ) : ℚ :=
+  (-1 : ℚ) ^ i * (Nat.choose (n - k - i) (k - i) : ℚ)
+
+/-- The `i`-th eigenspace layer `E_i = V i ⊓ ker (A − λ_i)`. -/
+private def starEigenspace (n k i : ℕ) : Submodule ℚ (Finset (Fin n) → ℚ) :=
+  starFiltration n k i ⊓
+    (kneserLM n k - kneserEigenvalue n k i •
+      (LinearMap.id : (Finset (Fin n) → ℚ) →ₗ[ℚ] (Finset (Fin n) → ℚ))).ker
+
+/-- `E_i` sits inside `V i`. -/
+private theorem starEigenspace_le_filtration (n k i : ℕ) :
+    starEigenspace n k i ≤ starFiltration n k i :=
+  inf_le_left
+
+/-- **`A` is the scalar `λ_i` on `E_i`** — the spectral statement of blueprint §0, in the
+"`E_i` consists of eigenvectors" form. -/
+private theorem kneserLM_eq_smul_on_eigenspace {n k i : ℕ} {x : Finset (Fin n) → ℚ}
+    (hx : x ∈ starEigenspace n k i) :
+    kneserLM n k x = kneserEigenvalue n k i • x := by
+  obtain ⟨_, hker⟩ := Submodule.mem_inf.mp hx
+  rw [LinearMap.mem_ker, LinearMap.sub_apply, LinearMap.smul_apply, LinearMap.id_apply] at hker
+  exact sub_eq_zero.mp hker
+
+/-- `E_i` is `A`-invariant. -/
+private theorem kneserLM_mem_eigenspace {n k i : ℕ} {x : Finset (Fin n) → ℚ}
+    (hx : x ∈ starEigenspace n k i) :
+    kneserLM n k x ∈ starEigenspace n k i := by
+  obtain ⟨hxV, hxker⟩ := Submodule.mem_inf.mp hx
+  have hscal : kneserLM n k x = kneserEigenvalue n k i • x :=
+    kneserLM_eq_smul_on_eigenspace (Submodule.mem_inf.mpr ⟨hxV, hxker⟩)
+  rw [hscal]
+  refine Submodule.mem_inf.mpr ⟨Submodule.smul_mem _ _ hxV, ?_⟩
+  rw [LinearMap.mem_ker, LinearMap.sub_apply, LinearMap.map_smul, hscal, LinearMap.smul_apply,
+    LinearMap.id_apply, sub_self]
+
+/-! ## 7. Gap note (NOT proved here)
+
+* **Equality of the two filtrations** `V i = F i` for `i ≤ k` is DONE, see §5
+  (`starFiltration_eq_starGraded`), together with the `⊔` form (`starFiltration_sup_graded`).
+  The scalar statement modulo the previous layer (`kneserOp_starFun_sub_smul_mem`, §4) is DONE too.
+  §6 defines `E_i := V i ⊓ ker (A − λ_i)` and proves that `A` is the scalar `λ_i` on it — but see
+  the caveat in §6: **this `E_i` is not identified with the blueprint's `E_i = F_i ∩ F_{i−1}^⊥`**.
 * **Not attempted here:** Lemma A.1 (eigenvalues of `W_{i,k}^T W_{i,k}` on `E_j`) and Lemma A.2
   (the binomial identity `Σ (−1)^i C(k−i,d−i)² ⋯`), i.e. blueprint §3.1 items 3–4, and hence the
-  numerical `‖h_j‖²` form of Lemmas 3.2/3.3.  With the engine identity, `E_i` can alternatively be
-  defined as `ker (A − λ_i)` on `V i` (i.e. `V i ⊓ (A − λ_i)⁻¹ V (i−1)`), which avoids
-  Gram–Schmidt and orthogonal projections altogether.
+  numerical `‖h_j‖²` form of Lemmas 3.2/3.3.
 -/
 
 end T0EKR.Proofs
