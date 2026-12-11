@@ -644,6 +644,16 @@ private theorem layerIP_comm {n k : ℕ} (f g : Finset (Fin n) → ℚ) :
   rw [layerIP, layerIP]
   exact Finset.sum_congr rfl fun B _ => mul_comm _ _
 
+private theorem layerIP_add_left {n k : ℕ} (f g h : Finset (Fin n) → ℚ) :
+    layerIP n k (f + g) h = layerIP n k f h + layerIP n k g h := by
+  rw [layerIP, layerIP, layerIP, ← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl fun B _ => by rw [Pi.add_apply, add_mul]
+
+private theorem layerIP_add_right {n k : ℕ} (f g h : Finset (Fin n) → ℚ) :
+    layerIP n k f (g + h) = layerIP n k f g + layerIP n k f h := by
+  rw [layerIP, layerIP, layerIP, ← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl fun B _ => by rw [Pi.add_apply, mul_add]
+
 private theorem layerIP_smul_left {n k : ℕ} (c : ℚ) (f g : Finset (Fin n) → ℚ) :
     layerIP n k (c • f) g = c * layerIP n k f g := by
   rw [layerIP, layerIP, Finset.mul_sum]
@@ -734,6 +744,33 @@ private theorem layerIP_eigenspace_orthogonal {n k i j : ℕ} (hij : i ≠ j) (h
     · exact sub_ne_zero.mpr (Ne.symm (lam_ne (i := j) (j := i) hlt hjk hn))
     · exact sub_ne_zero.mpr (lam_ne (i := i) (j := j) hlt hik hn)
   exact (mul_eq_zero.mp hz).resolve_left hne
+
+/-- The layer inner product as a linear functional in its second argument (for `v` fixed). -/
+private def layerIPRight (n k : ℕ) (v : Finset (Fin n) → ℚ) :
+    (Finset (Fin n) → ℚ) →ₗ[ℚ] ℚ where
+  toFun := layerIP n k v
+  map_add' := layerIP_add_right v
+  map_smul' c f := by
+    rw [layerIP_smul_right]
+    rfl
+
+/-- **`E i ⟂ V(i−1)`** (`1 ≤ i ≤ k`, `2k < n`): the `i`-th spectral layer is orthogonal to the
+whole previous filtration, not only to the individual `E j` (`j < i`).  Together with
+`V i = V(i−1) ⊔ E i` this is the blueprint's `E_i = V_i ∩ V_{i−1}^⊥`. -/
+private theorem layerIP_eigenspace_orthogonal_filtration {n k i : ℕ} (hi : 1 ≤ i) (hik : i ≤ k)
+    (hn : 2 * k < n) {v w : Finset (Fin n) → ℚ} (hv : v ∈ kneserEigenspace n k i)
+    (hw : w ∈ starFiltration n k (i - 1)) : layerIP n k v w = 0 := by
+  have h1 : (⨆ j ∈ Finset.range i, kneserEigenspace n k j) ≤ LinearMap.ker (layerIPRight n k v) := by
+    refine iSup_le fun j => iSup_le fun hj => ?_
+    intro x hx
+    rw [LinearMap.mem_ker]
+    show layerIP n k v x = 0
+    rw [Finset.mem_range] at hj
+    exact layerIP_eigenspace_orthogonal (by omega) hik (by omega) hn hv hx
+  have h2 : starFiltration n k (i - 1) ≤ ⨆ j ∈ Finset.range i, kneserEigenspace n k j := by
+    have h := filtration_le_iSup_range_eigenspace hn (i - 1) (by omega)
+    rwa [show i - 1 + 1 = i from by omega] at h
+  exact LinearMap.mem_ker.mp (h1 (h2 hw))
 
 /-- **Existence of the layer decomposition**: every `h ∈ V k` is a sum `Σ_{i ≤ k} h_i` with
 `h_i ∈ E i`.  Iterate `V i = V(i−1) ⊔ E i` downwards from `V k`. -/
