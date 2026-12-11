@@ -297,4 +297,78 @@ private theorem starGramLM_eq_smul_of_mem_starSpan_zero {n k i : ℕ} (hik : i �
         • (a • starFun n k ∅)
   rw [starGramOp_starFun_empty hik, smul_comm]
 
+/-! ## 5. `V_i = F_i`: the two star spans coincide
+
+The blueprint's `F_i` (`span{u_S : |S| = i}`) and the auxiliary `V_i = span{u_S : |S| ≤ i}` coincide when
+`i ≤ k`.  The content is the **shadow identity** `Σ_{S ⊇ T, |S| = i} u_S = C(k−|T|, i−|T|) • u_T`
+(every `k`-set containing `T` contains `C(k−|T|, i−|T|)` `i`-subsets containing `T`), which solves for `u_T`
+because the binomial is positive.  This closes the `V_i = F_i` TODO recorded in
+`w7/t0spec/T0EKR/Proofs/M3_JohnsonScheme_Spectral.lean` §5. -/
+
+/-- **Shadow identity**: summing the `i`-stars over the `i`-sets containing `T` multiplies `u_T` by the number
+of `i`-subsets of a `k`-set containing `T`. -/
+private theorem sum_starFun_filter_subset_eq_smul {n k i : ℕ} {T : Finset (Fin n)}
+    (hTi : T.card ≤ i) (_hik : i ≤ k) :
+    (∑ S ∈ (T0EKR.uniformSubsets n i).filter (fun S => T ⊆ S), starFun n k S)
+      = (Nat.choose (k - T.card) (i - T.card) : ℚ) • starFun n k T := by
+  funext A
+  rw [Finset.sum_apply]
+  by_cases hA : A.card = k
+  · have h1 : ∀ S ∈ (T0EKR.uniformSubsets n i).filter (fun S => T ⊆ S),
+        starFun n k S A = if S ⊆ A then (1 : ℚ) else 0 := fun S _ => starFun_eq_ite hA
+    rw [Finset.sum_congr rfl h1, Finset.sum_boole, Finset.filter_filter]
+    have hset : (T0EKR.uniformSubsets n i).filter (fun S => T ⊆ S ∧ S ⊆ A)
+        = (A.powersetCard i).filter (fun S => T ⊆ S) := by
+      ext S
+      simp only [Finset.mem_filter, T0EKR.uniformSubsets, Finset.mem_powersetCard,
+        Finset.subset_univ, true_and]
+      tauto
+    rw [hset, Pi.smul_apply, smul_eq_mul, starFun_eq_ite hA]
+    by_cases hTA : T ⊆ A
+    · rw [ite_eq_left hTA, Finset.card_filter_powersetCard_subset T A i hTA hTi, hA, mul_one]
+    · rw [ite_eq_right hTA, mul_zero, Nat.cast_eq_zero]
+      refine Finset.card_eq_zero.mpr (Finset.eq_empty_iff_forall_notMem.mpr ?_)
+      intro S hS
+      rw [Finset.mem_filter] at hS
+      exact hTA (hS.2.trans (Finset.mem_powersetCard.mp hS.1).1)
+  · rw [Finset.sum_eq_zero (fun S _ => starFun_apply_of_card_ne hA)]
+    rw [Pi.smul_apply, smul_eq_mul, starFun_apply_of_card_ne hA, mul_zero]
+
+/-- `V_i = span{u_S : |S| ≤ i}` (the auxiliary filtration of the sibling branch). -/
+private def starFiltration (n k i : ℕ) : Submodule ℚ (Finset (Fin n) → ℚ) :=
+  Submodule.span ℚ (Set.range (fun S : {S : Finset (Fin n) // S.card ≤ i} => starFun n k S.1))
+
+/-- `F_i ≤ V_i`. -/
+private theorem starSpan_le_starFiltration (n k i : ℕ) : starSpan n k i ≤ starFiltration n k i := by
+  refine Submodule.span_le.mpr ?_
+  rintro _ ⟨⟨S, hS⟩, rfl⟩
+  exact Submodule.subset_span ⟨⟨S, le_of_eq hS⟩, rfl⟩
+
+/-- `V_i ≤ F_i` for `i ≤ k`, by solving the shadow identity for `u_T`. -/
+private theorem starFiltration_le_starSpan {n k i : ℕ} (hik : i ≤ k) :
+    starFiltration n k i ≤ starSpan n k i := by
+  refine Submodule.span_le.mpr ?_
+  rintro _ ⟨⟨T, hTi⟩, rfl⟩
+  have hCpos : 0 < Nat.choose (k - T.card) (i - T.card) := Nat.choose_pos (by omega)
+  have hC : ((Nat.choose (k - T.card) (i - T.card) : ℕ) : ℚ) ≠ 0 :=
+    Nat.cast_ne_zero.mpr (Nat.pos_iff_ne_zero.mp hCpos)
+  have hmem : ((Nat.choose (k - T.card) (i - T.card) : ℕ) : ℚ) • starFun n k T
+      ∈ starSpan n k i := by
+    rw [← sum_starFun_filter_subset_eq_smul hTi hik]
+    refine Submodule.sum_mem _ fun S hS => ?_
+    rw [Finset.mem_filter] at hS
+    exact starFun_mem_starSpan (mem_uniformSubsets.mp hS.1)
+  show starFun n k T ∈ starSpan n k i
+  have hsplit : starFun n k T
+      = (((Nat.choose (k - T.card) (i - T.card) : ℕ) : ℚ))⁻¹
+        • (((Nat.choose (k - T.card) (i - T.card) : ℕ) : ℚ) • starFun n k T) := by
+    rw [inv_smul_smul₀ hC]
+  rw [hsplit]
+  exact Submodule.smul_mem _ _ hmem
+
+/-- **`V_i = F_i`** (blueprint §0: `F_i = span{u_S : |S| = i}`; `i ≤ k`). -/
+private theorem starFiltration_eq_starSpan {n k i : ℕ} (hik : i ≤ k) :
+    starFiltration n k i = starSpan n k i :=
+  le_antisymm (starFiltration_le_starSpan hik) (starSpan_le_starFiltration n k i)
+
 end T0EKR.Proofs

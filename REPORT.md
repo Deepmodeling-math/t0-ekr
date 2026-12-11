@@ -9,7 +9,7 @@ Env: `source /workspace/armwork/env.sh` (Lean v4.34.1, Mathlib rev `d13f23b…`)
 | # | Deliverable | File | Status |
 |---|---|---|---|
 | 1 | `(W_{i,k}ᵀ W_{i,k})_{S,T} = C(n−\|S∪T\|, k−\|S∪T\|)` as a **matrix-element identity** | `T0EKR/Proofs/M3_JohnsonScheme_Gram.lean` | **done** |
-| 2 | `W_{i,k}ᵀ W_{i,k}` at the **operator level**: star-generator expansion, `F_i`-invariance, **Lemma A.1 verified at `j = 0`** | `T0EKR/Proofs/M3_JohnsonScheme_Operator.lean` | **partial** (§3 below) |
+| 2 | `W_{i,k}ᵀ W_{i,k}` at the **operator level**: star-generator expansion, `F_i`-invariance, `V_i = F_i`, **Lemma A.1 verified at `j = 0`** | `T0EKR/Proofs/M3_JohnsonScheme_Operator.lean` | **partial** (§3 below) |
 | 2b | **Godsil–Meagher (6.11) entrywise** — the binomial identity Lemma A.1's proof rests on | `T0EKR/Proofs/M3_JohnsonScheme_GM611.lean` | **done** |
 | 3 | Check of Lemma A.1's constants against the paper | this file, §4 | **done (matches)** |
 
@@ -104,6 +104,14 @@ so a sign/typo error in the statement would break the build.
   `Σ_{|S|=i} u_S = C(k,i)·u_∅`. This is a genuine check of the blueprint's constant formula at the bottom
   eigenlayer.
 
+* **`V_i = F_i` (added last, closing the sibling branch's §5 TODO):** `starFiltration n k i =
+  span{u_S : |S| ≤ i}`, `starSpan n k i = span{u_S : |S| = i}` and
+  `starFiltration_eq_starSpan : i ≤ k → starFiltration n k i = starSpan n k i`, via the shadow identity
+  `sum_starFun_filter_subset_eq_smul : Σ_{S ⊇ T, |S| = i} u_S = C(k−|T|, i−|T|) • u_T`
+  (proved by counting `i`-subsets of a `k`-set containing `T`,
+  `Finset.card_filter_powersetCard_subset`, and solving for `u_T` since the binomial is positive in `ℚ`).
+  This gives `F_i ⊇ F_{i-1}` and hence `E_j = F_j ⊓ F_{j-1}^⊥` is at least *definable* in the `F` language.
+
 **NOT proved (precise gap).** The general Lemma A.1 statement `v ∈ E_j ⇒ WᵀW v = c_j • v` with
 `c_j = C(k−j,k−i)·C(n−i−j,k−i)` for `0 ≤ j ≤ i` (and `0` for `j > i`) still needs two layers that do not exist
 in the repo yet:
@@ -139,10 +147,7 @@ entrywise in `M3_JohnsonScheme_GM611.lean` — together with `F_j⁻¹`-orthogon
 
 ## 5. Blockers / next steps (in recommended order)
 
-1. **`V_i = F_i`** (`span{u_S : |S| ≤ i} = span{u_S : |S| = i}` on the `k`-th layer, `i ≤ k`): two explicit
-   identities `Σ_{|S|=i} u_S = C(k,i)·u_∅` (already proved in the Operator module as
-   `sum_starFun_eq_smul_starFun_empty`) and `Σ_{S ∋ a, |S|=i} u_S = C(k−1,i−1)·u_a`, then induction. This closes
-   the sibling branch's §5 TODO and enables `E_j ⊥ F_{j-1}`.
+1. ~~**`V_i = F_i`**~~ — **done** in §3 (shadow identity + `starFiltration_eq_starSpan`).
 2. **The orthogonality/Gram layer**: define `⟨f,g⟩ = Σ_{A ∈ uniformSubsets n k} f A * g A`, show `GramFun` is
    the star Gram matrix (`sum_starFun_filter_eq_GramFun` already gives the entries), and that
    `G_i = (⟨u_S,u_T⟩)_{|S|=|T|=i}` is invertible (its `|S∩T|`-structure + triangular inversion for `M_i G_i⁻¹`).
