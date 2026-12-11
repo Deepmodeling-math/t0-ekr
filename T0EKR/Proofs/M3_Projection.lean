@@ -47,6 +47,7 @@ Anti-cheat: no `sorry`/`axiom`/`unsafe`/`native_decide`/…; all declarations `p
 -/
 
 set_option maxHeartbeats 4000000
+set_option linter.style.haveILetI false
 
 namespace T0EKR.Proofs
 
@@ -488,13 +489,132 @@ private theorem eigenspace_filtration_descend {n k i j : ℕ} (hji : j < i) (hik
   rw [h1] at hmem
   exact (Submodule.smul_mem_iff (starFiltration n k (j - 1))
     (sub_ne_zero.mpr (lam_ne hji hik hn))).mp hmem
-/-! ## 3. (deferred) The layer decomposition `V i = V(i−1) ⊔ E i` and the projection layer
 
-`kneserEigenspace_inf_filtration`, `filtration_eq_sup_eigenspace`,
-`filtration_le_iSup_range_eigenspace`, `iSup_range_eigenspace_eq` and the whole §3 projection
-layer (`⟨f,g⟩ = Σ_{|B|=k} f B * g B`, self-adjointness of `A`, orthogonality `E i ⟂ E j`, the
-orthogonal decomposition `h = h₀ + ⋯ + h_k` and `Σ ‖h_i‖² = ‖h‖² = |F|`) are added in the
-following commits; they are kept out of this commit so that the §1–§2 engine above lands
-kernel-verified first.  See `REPORT.md`. -/
+/-! ## 2b. The layer decomposition `V i = V(i−1) ⊔ E i` -/
+
+/-- **The layer eigenspaces meet the previous layer trivially**: `E i ⊓ V(i−1) = ⊥`
+(`1 ≤ i ≤ k`, `2k < n`). -/
+private theorem kneserEigenspace_inf_filtration {n k i : ℕ} (hi : 1 ≤ i) (hik : i ≤ k)
+    (hn : 2 * k < n) :
+    kneserEigenspace n k i ⊓ starFiltration n k (i - 1) = ⊥ := by
+  refine le_antisymm ?_ bot_le
+  intro v hv
+  obtain ⟨hvE, hvW⟩ := Submodule.mem_inf.mp hv
+  have hvlam : kneserLM n k v = lam n k i • v := kneserEigenspace_scalar hvE
+  have key : ∀ j, j ≤ i - 1 → v ∈ starFiltration n k j → v ∈ starFiltration n k 0 := by
+    intro j
+    induction j using Nat.strong_induction_on with
+    | _ j ih =>
+      intro hj hvj
+      rcases Nat.eq_zero_or_pos j with h0 | hpos
+      · rwa [h0] at hvj
+      · have hji : j < i := by omega
+        exact ih (j - 1) (by omega) (by omega)
+          (eigenspace_filtration_descend hji hik hn hvj hvlam)
+  have h0 : v ∈ starFiltration n k 0 := key (i - 1) le_rfl hvW
+  have h0lam : kneserLM n k v = lam n k 0 • v :=
+    kneserEigenspace_scalar (filtration_zero_le_eigenspace h0)
+  have hz : (lam n k i - lam n k 0) • v = 0 := by
+    rw [sub_smul, ← hvlam, ← h0lam, sub_self]
+  have hne : lam n k i - lam n k 0 ≠ 0 := sub_ne_zero.mpr (lam_ne (by omega) hik hn)
+  simpa using (smul_eq_zero.mp hz).resolve_left hne
+
+private theorem filtration_finiteDimensional (n k i : ℕ) :
+    FiniteDimensional ℚ (starFiltration n k i) := by
+  rw [← Submodule.fg_iff_finiteDimensional, starFiltration]
+  exact Submodule.fg_span (Set.finite_range _)
+
+/-- **The layer decomposition `V i = V(i−1) ⊔ E i`** (`1 ≤ i ≤ k`, `2k < n`). -/
+private theorem filtration_eq_sup_eigenspace {n k i : ℕ} (hi : 1 ≤ i) (hik : i ≤ k)
+    (hn : 2 * k < n) :
+    starFiltration n k i = starFiltration n k (i - 1) ⊔ kneserEigenspace n k i := by
+  have hWle : starFiltration n k (i - 1) ≤ starFiltration n k i :=
+    starFiltration_mono (by omega)
+  set T : (Finset (Fin n) → ℚ) →ₗ[ℚ] (Finset (Fin n) → ℚ) :=
+    kneserLM n k - lam n k i • LinearMap.id with hT
+  have hTapply : ∀ y : Finset (Fin n) → ℚ,
+      T y = kneserLM n k y - lam n k i • y := by
+    intro y
+    rw [hT, LinearMap.sub_apply, LinearMap.smul_apply, LinearMap.id_apply]
+  have hstab : ∀ v ∈ starFiltration n k (i - 1), T v ∈ starFiltration n k (i - 1) := by
+    intro v hv
+    rw [hTapply v]
+    have h1 : kneserLM n k v - lam n k i • v
+        = (kneserLM n k v - lam n k (i - 1) • v) + (lam n k (i - 1) - lam n k i) • v := by
+      rw [sub_smul]
+      exact (sub_add_sub_cancel _ _ _).symm
+    rw [h1]
+    exact Submodule.add_mem _
+      (starFiltration_mono (by omega : i - 1 - 1 ≤ i - 1)
+        (kneserLM_sub_lam_mem (i := i - 1) (by omega) hv))
+      (Submodule.smul_mem _ _ hv)
+  -- `T` restricted to `W := V(i−1)`, as an endomorphism of `W`
+  let W : Submodule ℚ (Finset (Fin n) → ℚ) := starFiltration n k (i - 1)
+  have hWdef : W = starFiltration n k (i - 1) := rfl
+  letI : FiniteDimensional ℚ W := hWdef ▸ filtration_finiteDimensional n k (i - 1)
+  have hstabW : ∀ v ∈ W, T v ∈ W := hstab
+  let T' : W →ₗ[ℚ] W := (T.comp W.subtype).codRestrict W (fun v => hstabW v v.2)
+  have hT'coe : ∀ v : W, ((T' v : W) : Finset (Fin n) → ℚ) = T v := fun _ => rfl
+  have hinj : Function.Injective T' := by
+    intro a b hab
+    have hab' : T (a : Finset (Fin n) → ℚ) = T (b : Finset (Fin n) → ℚ) := by
+      have h := congrArg (Subtype.val) hab
+      rwa [hT'coe, hT'coe] at h
+    have hker : (a : Finset (Fin n) → ℚ) - b ∈ kneserEigenspace n k i := by
+      rw [mem_kneserEigenspace]
+      refine ⟨Submodule.sub_mem _ (hWle a.2) (hWle b.2), ?_⟩
+      have hz : T ((a : Finset (Fin n) → ℚ) - b) = 0 := by
+        rw [map_sub, hab', sub_self]
+      rwa [hTapply, sub_eq_zero] at hz
+    have hbot : ((a : Finset (Fin n) → ℚ) - b) ∈ (⊥ : Submodule ℚ (Finset (Fin n) → ℚ)) := by
+      rw [← kneserEigenspace_inf_filtration hi hik hn]
+      exact ⟨hker, Submodule.sub_mem _ a.2 b.2⟩
+    have hzero : ((a : Finset (Fin n) → ℚ) - b) = 0 := by simpa using hbot
+    exact Subtype.ext (sub_eq_zero.mp hzero)
+  have hsurj : Function.Surjective T' := (LinearMap.injective_iff_surjective).mp hinj
+  refine le_antisymm ?_ (sup_le hWle (kneserEigenspace_le_filtration n k i))
+  intro x hx
+  have hTx : T x ∈ W := by
+    have h := kneserLM_sub_lam_mem hik hx
+    rw [hTapply]
+    exact h
+  obtain ⟨y, hy⟩ := hsurj ⟨T x, hTx⟩
+  have hy' : T (y : Finset (Fin n) → ℚ) = T x := by
+    have h := congrArg (Subtype.val) hy
+    simpa only [hT'coe] using h
+  have hyE : x - (y : Finset (Fin n) → ℚ) ∈ kneserEigenspace n k i := by
+    rw [mem_kneserEigenspace]
+    refine ⟨Submodule.sub_mem _ hx (hWle y.2), ?_⟩
+    have hz : T (x - (y : Finset (Fin n) → ℚ)) = 0 := by
+      rw [map_sub, hy', sub_self]
+    rwa [hTapply, sub_eq_zero] at hz
+  exact Submodule.mem_sup.mpr
+    ⟨(y : Finset (Fin n) → ℚ), y.2, x - (y : Finset (Fin n) → ℚ), hyE, add_sub_cancel _ _⟩
+
+/-- Every layer is covered by the eigenspaces: `V i ≤ E 0 ⊔ ⋯ ⊔ E i` (`i ≤ k`, `2k < n`). -/
+private theorem filtration_le_iSup_range_eigenspace {n k : ℕ} (hn : 2 * k < n) :
+    ∀ i, i ≤ k → starFiltration n k i ≤ ⨆ j ∈ Finset.range (i + 1), kneserEigenspace n k j := by
+  intro i
+  induction i with
+  | zero =>
+    intro _
+    rw [Finset.range_one, Finset.iSup_singleton]
+    exact filtration_zero_le_eigenspace
+  | succ m ih =>
+    intro hmk
+    have hm : m ≤ k := by omega
+    rw [filtration_eq_sup_eigenspace (n := n) (k := k) (i := m + 1) (by omega) hmk hn,
+      Finset.range_add_one (n := m + 1), Finset.iSup_insert]
+    refine sup_le ?_ le_sup_left
+    rw [Nat.add_sub_cancel]
+    exact (ih hm).trans le_sup_right
+
+/-- **The full layer decomposition** `V k = E 0 ⊔ ⋯ ⊔ E k` (`2k < n`). -/
+private theorem iSup_range_eigenspace_eq {n k : ℕ} (hn : 2 * k < n) :
+    (⨆ j ∈ Finset.range (k + 1), kneserEigenspace n k j) = starFiltration n k k := by
+  refine le_antisymm ?_ (filtration_le_iSup_range_eigenspace hn k le_rfl)
+  refine iSup_le fun j => iSup_le fun hj => ?_
+  exact (kneserEigenspace_le_filtration n k j).trans
+    (starFiltration_mono (by rw [Finset.mem_range] at hj; omega))
 
 end T0EKR.Proofs
