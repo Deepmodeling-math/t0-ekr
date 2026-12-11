@@ -1481,4 +1481,143 @@ private theorem h0_norm_sq {n k : ℕ} (hn : 2 * k < n) {F : Finset (Finset (Fin
   field_simp
   try ring
 
+/-! ## 6. Huang–Zhang Lemma 3.2 (the Hoffman-type inequality for intersecting families)
+
+Paper statement (`arXiv:2407.14091v1`, Lemma 3.2): for an intersecting family `F ⊂ C([n],k)` with
+`n ≥ 2k+1`, `k > d ≥ 1`,
+
+```
+0 ≥ − (k−d)/(n−k)·C(n−k,k)·|F| + Σ_{i=0}^{d} [ (k−d)/(n−k)·C(n−k,k) + (−1)^i C(n−k−i,k−i) ] ‖~h_i‖²
+```
+
+where `~h = 1_F = Σ_{i=0}^{k} ~h_i` is the decomposition of the indicator vector of `F` into its
+Kneser-graph eigenspace components.
+
+Two ingredient lemmas:
+
+* `c_ge_layer_choose` — the comparison `C(n−k−j, k−j) ≤ c := (k−d)/(n−k)·C(n−k,k)` for
+  `d+1 ≤ j ≤ k`: binomial antitonicity plus Lemma 3.1 (`hz_lemma_3_1`);
+* `c_add_lam_nonneg` — consequently `c + λ_j ≥ 0` for all `j ≥ d+1`, using
+  `λ_j = (−1)^j C(n−k−j,k−j) ≥ −C(n−k−j,k−j)`.
+
+The main theorem is stated **conditionally on the projection decomposition data** (`hf` with
+`h_i ∈ E i`, `Σ h_i = 1_F`, pairwise orthogonal, `Σ ‖h_i‖² = |F|`) — exactly what
+`projection_norm_decomposition` of `M3_Projection.lean` supplies.  No dimension count
+(`dim F_i = C(n,i)`) is used here, and none is needed. -/
+
+/-- The comparison `C(n−k−j, k−j) ≤ (k−d)/(n−k)·C(n−k,k)` for `d + 1 ≤ j ≤ k` and `2k+1 ≤ n`
+(antitonicity of the layer binomials + Huang–Zhang Lemma 3.1). -/
+private theorem c_ge_layer_choose {n k d j : ℕ} (hd1 : 1 ≤ d) (hdk : d < k) (hn1 : 2 * k + 1 ≤ n)
+    (hdj : d + 1 ≤ j) (hjk : j ≤ k) :
+    ((Nat.choose (n - k - j) (k - j) : ℕ) : ℚ)
+      ≤ ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) := by
+  have hn2 : 2 * k < n := by omega
+  have hnk : 0 < n - k := by omega
+  have hnkq : (0 : ℚ) < ((n - k : ℕ) : ℚ) := by exact_mod_cast hnk
+  have hmono : Nat.choose (n - k - j) (k - j) ≤ Nat.choose (n - k - d - 1) (k - d - 1) := by
+    rcases eq_or_lt_of_le hdj with h | h
+    · subst h
+      have e1 : n - k - (d + 1) = n - k - d - 1 := by omega
+      have e2 : k - (d + 1) = k - d - 1 := by omega
+      rw [e1, e2]
+    · exact le_of_lt (choose_anti (j := d + 1) (i := j) h hjk hn2)
+  have h31 : (n - k) * Nat.choose (n - k - d - 1) (k - d - 1) ≤ (k - d) * Nat.choose (n - k) k :=
+    hz_lemma_3_1 hd1 hdk hn1
+  have h31q : ((n - k : ℕ) : ℚ) * ((Nat.choose (n - k - d - 1) (k - d - 1) : ℕ) : ℚ)
+      ≤ ((k - d : ℕ) : ℚ) * ((Nat.choose (n - k) k : ℕ) : ℚ) := by
+    exact_mod_cast h31
+  have hC : ((Nat.choose (n - k - j) (k - j) : ℕ) : ℚ)
+      ≤ ((Nat.choose (n - k - d - 1) (k - d - 1) : ℕ) : ℚ) := by exact_mod_cast hmono
+  have hchain : ((n - k : ℕ) : ℚ) * ((Nat.choose (n - k - j) (k - j) : ℕ) : ℚ)
+      ≤ ((k - d : ℕ) : ℚ) * ((Nat.choose (n - k) k : ℕ) : ℚ) :=
+    (mul_le_mul_of_nonneg_left hC (le_of_lt hnkq)).trans h31q
+  rw [div_mul_eq_mul_div, le_div_iff₀' hnkq]
+  exact hchain
+
+/-- `c + λ_j ≥ 0` for `d + 1 ≤ j ≤ k`: `λ_j = (−1)^j C(n−k−j,k−j) ≥ −C(n−k−j,k−j)` and
+`C(n−k−j,k−j) ≤ c` (`c_ge_layer_choose`). -/
+private theorem c_add_lam_nonneg {n k d j : ℕ} (hd1 : 1 ≤ d) (hdk : d < k) (hn1 : 2 * k + 1 ≤ n)
+    (hdj : d + 1 ≤ j) (hjk : j ≤ k) :
+    0 ≤ ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) + lam n k j := by
+  have hC : (0 : ℚ) ≤ ((Nat.choose (n - k - j) (k - j) : ℕ) : ℚ) := by positivity
+  have hsgn : -((Nat.choose (n - k - j) (k - j) : ℕ) : ℚ) ≤ lam n k j := by
+    rw [lam]
+    rcases Nat.even_or_odd j with hj | hj
+    · rw [hj.neg_one_pow, one_mul]
+      linarith
+    · rw [hj.neg_one_pow, neg_one_mul]
+  have hc := c_ge_layer_choose hd1 hdk hn1 hdj hjk
+  linarith
+
+/-- **Huang–Zhang Lemma 3.2** (the Hoffman-type inequality), conditional on the projection data
+`1_F = Σ_{i ≤ k} h_i`, `h_i ∈ E i`, pairwise orthogonal, `Σ ‖h_i‖² = |F|`. -/
+private theorem lemma_3_2 {n k d : ℕ} (hd1 : 1 ≤ d) (hdk : d < k) (hn1 : 2 * k + 1 ≤ n)
+    {F : Finset (Finset (Fin n))} (hF : ∀ B ∈ F, B.card = k) (hInt : IsIntersecting F)
+    {hf : ℕ → Finset (Fin n) → ℚ}
+    (hfi : ∀ i ≤ k, hf i ∈ kneserEigenspace n k i)
+    (hfeq : indicatorFun F = ∑ i ∈ Finset.range (k + 1), hf i)
+    (horth : ∀ i ≤ k, ∀ j ≤ k, i ≠ j → layerIP n k (hf i) (hf j) = 0)
+    (hnorm : ∑ i ∈ Finset.range (k + 1), layerIP n k (hf i) (hf i) = (F.card : ℚ)) :
+    0 ≥ - ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) * (F.card : ℚ)
+      + ∑ i ∈ Finset.range (d + 1),
+          ((((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) + (-1 : ℚ) ^ i * ((Nat.choose (n - k - i) (k - i) : ℕ) : ℚ))
+            * layerIP n k (hf i) (hf i)) := by
+  have hn2 : 2 * k < n := by omega
+  have hsum0 : (∑ i ∈ Finset.range (k + 1), lam n k i * layerIP n k (hf i) (hf i)) = 0 := by
+    have h := layerIP_kneserLM_sum_eigenspace (n := n) (k := k) hn2 hfi horth
+    rw [← hfeq, layerIP_indicator_kneserLM_eq_zero hF hInt] at h
+    exact h.symm
+  have hsplit_g : (∑ i ∈ Finset.range (k + 1), lam n k i * layerIP n k (hf i) (hf i))
+      = (∑ i ∈ Finset.range (d + 1), lam n k i * layerIP n k (hf i) (hf i))
+        + ∑ i ∈ Finset.range (k - d),
+            lam n k (d + 1 + i) * layerIP n k (hf (d + 1 + i)) (hf (d + 1 + i)) := by
+    rw [show k + 1 = d + 1 + (k - d) by omega, Finset.sum_range_add]
+  have hsplit_w : (∑ i ∈ Finset.range (k + 1), layerIP n k (hf i) (hf i))
+      = (∑ i ∈ Finset.range (d + 1), layerIP n k (hf i) (hf i))
+        + ∑ i ∈ Finset.range (k - d),
+            layerIP n k (hf (d + 1 + i)) (hf (d + 1 + i)) := by
+    rw [show k + 1 = d + 1 + (k - d) by omega, Finset.sum_range_add]
+  have hA : (∑ i ∈ Finset.range (d + 1), (((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) + lam n k i) * layerIP n k (hf i) (hf i))
+      = (∑ i ∈ Finset.range (d + 1), lam n k i * layerIP n k (hf i) (hf i))
+        + ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) * (∑ i ∈ Finset.range (d + 1), layerIP n k (hf i) (hf i)) := by
+    have h1 : (∑ i ∈ Finset.range (d + 1), (((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) + lam n k i) * layerIP n k (hf i) (hf i))
+        = (∑ i ∈ Finset.range (d + 1), ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) * layerIP n k (hf i) (hf i))
+          + ∑ i ∈ Finset.range (d + 1), lam n k i * layerIP n k (hf i) (hf i) := by
+      rw [← Finset.sum_add_distrib]
+      exact Finset.sum_congr rfl fun i _ => by ring
+    rw [h1, ← Finset.mul_sum]
+    ring
+  have hB : (∑ i ∈ Finset.range (k - d),
+          (((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) + lam n k (d + 1 + i)) * layerIP n k (hf (d + 1 + i)) (hf (d + 1 + i)))
+      = (∑ i ∈ Finset.range (k - d),
+            lam n k (d + 1 + i) * layerIP n k (hf (d + 1 + i)) (hf (d + 1 + i)))
+        + ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) * (∑ i ∈ Finset.range (k - d),
+            layerIP n k (hf (d + 1 + i)) (hf (d + 1 + i))) := by
+    have h1 : (∑ i ∈ Finset.range (k - d),
+          (((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) + lam n k (d + 1 + i)) * layerIP n k (hf (d + 1 + i)) (hf (d + 1 + i)))
+        = (∑ i ∈ Finset.range (k - d),
+              ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) * layerIP n k (hf (d + 1 + i)) (hf (d + 1 + i)))
+          + ∑ i ∈ Finset.range (k - d),
+              lam n k (d + 1 + i) * layerIP n k (hf (d + 1 + i)) (hf (d + 1 + i)) := by
+      rw [← Finset.sum_add_distrib]
+      exact Finset.sum_congr rfl fun i _ => by ring
+    rw [h1, ← Finset.mul_sum]
+    ring
+  have hT : 0 ≤ ∑ i ∈ Finset.range (k - d),
+      (((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) + lam n k (d + 1 + i)) * layerIP n k (hf (d + 1 + i)) (hf (d + 1 + i)) := by
+    refine Finset.sum_nonneg fun i hi => ?_
+    rw [Finset.mem_range] at hi
+    exact mul_nonneg (c_add_lam_nonneg hd1 hdk hn1 (by omega) (by omega))
+      (layerIP_self_nonneg _)
+  have hcmul : ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) * (F.card : ℚ)
+      = ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) * (∑ i ∈ Finset.range (d + 1), layerIP n k (hf i) (hf i))
+        + ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) * (∑ i ∈ Finset.range (k - d),
+            layerIP n k (hf (d + 1 + i)) (hf (d + 1 + i))) := by
+    rw [← mul_add, ← hsplit_w, hnorm]
+  have hobj : (∑ i ∈ Finset.range (d + 1), (((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) + lam n k i) * layerIP n k (hf i) (hf i))
+      - ((((k - d : ℕ) : ℚ) / ((n - k : ℕ) : ℚ)) * ((Nat.choose (n - k) k : ℕ) : ℚ)) * (F.card : ℚ) ≤ 0 := by
+    linarith [hA, hB, hT, hsum0, hsplit_g, hcmul]
+  simp only [lam] at hobj ⊢
+  linarith [hobj]
+
 end T0EKR.Proofs
