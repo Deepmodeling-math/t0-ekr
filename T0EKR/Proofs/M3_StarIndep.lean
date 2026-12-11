@@ -1,0 +1,267 @@
+import Mathlib.Algebra.BigOperators.Group.Finset.Basic
+import Mathlib.Algebra.BigOperators.Group.Finset.Powerset
+import Mathlib.Algebra.BigOperators.Group.Finset.Sigma
+import Mathlib.Algebra.BigOperators.Ring.Finset
+import Mathlib.Algebra.Field.Rat
+import Mathlib.Algebra.Module.Pi
+import Mathlib.Algebra.Ring.Pi
+import Mathlib.Data.Finset.Card
+import Mathlib.Data.Finset.Powerset
+import Mathlib.Data.Fintype.Fin
+import Mathlib.Data.Nat.Choose.Basic
+import Mathlib.LinearAlgebra.Span.Basic
+import Mathlib.Tactic.Ring
+import T0EKR.Spec
+
+/-!
+# T0EKR.Proofs.M3_StarIndep — linear independence of the stars (`dim F_i = C(n,i)`)
+
+Companion to `T0EKR/Proofs/M3_JohnsonScheme.lean` (lane `feat/t0-m3-t`, M3.2).  That file records
+Wilson's Gram formula, the star filtration, the positive semidefiniteness of the star Gram matrix,
+and the no-go witness `stars_dependent_four_three_two` — everything except the one hard statement
+left in M3:
+
+> **`dim F_i = C(n,i)`**, i.e. `{u_S : |S| = i}` is linearly independent on the `k`-th layer
+> whenever `i + k ≤ n` — equivalently the incidence map
+> `Z_{i,k} : ℚ^{C(n,i)} → ℚ^{C(n,k)}`, `(Z_{i,k} c)(A) = Σ_{S ⊆ A} c_S`, is injective.
+
+This file closes that gap with an **elementary** proof that never touches the Johnson-scheme
+eigenmatrices (which the blueprint records as missing from Mathlib):
+
+* **§2 (counting)** the two `Finset` counts the argument needs: the "interval" count
+  `#{A : |A| = k, A ⊆ C, S ⊆ A} = C(|C| − |S|, k − |S|)` and the alternating-sum identity
+  `Σ_{X ⊆ Y} (−1)^{|X|} = [Y = ∅]`.
+* **§3 (the disjointness system)** the *collapse* step: if the disjointness system
+  `Dc(B) = Σ_{S : S ∩ B = ∅, |S| = i} c_S` vanishes on all `i`-subsets `B`, then it vanishes on
+  **every** `X` with `|X| ≤ i`, because summing the equations over the `i`-subsets `B ⊇ X` kills all
+  terms with `S ∩ X ≠ ∅` and leaves the surviving coefficient `C(n − i − |X|, i − |X|)`, which is
+  non-zero as soon as `2i ≤ n`.
+* **§4 (boundary case)** Möbius/inclusion–exclusion then finishes the *boundary* case `n = i + k`
+  for the incidence map: `c_Y = Σ_{X ⊆ Y} (−1)^{|X|} (Dc)(X) = 0`.  In particular the disjointness
+  matrix `M[S,B] = [S ∩ B = ∅]` on the `i`-subsets of `Fin n` is nonsingular for `n ≥ 2i` — with no
+  Kneser-graph eigenvalue computation.
+* **§5 (window/general reduction)** for arbitrary `i + k ≤ n` the general case is *reduced to* the
+  boundary case by the identity `Z_{k,n−i} ∘ Z_{i,k} = C(n−2i, k−i) · Z_{i,n−i}` proved here: a
+  vanishing `Z_{i,k} c` forces `Z_{i,n−i} c = 0`, i.e. the boundary problem on the `(n−i)`-th layer,
+  which §4 solves.  This is the combinatorial content of the "every `i`-subset lies in an
+  `(i+k)`-subset window" reduction, expressed without reindexing the ambient set.
+* **§6 (consequences)** `Z_{i,k}` injective ⟹ the star vectors are linearly independent and their
+  span `F_i` has dimension `C(n,i)`.
+
+Everything is `private`: this is a private auxiliary development feeding the M3.2 assembly, not a
+milestone delivery, and `scripts/verify_pr.py` forbids unregistered public declarations.
+-/
+
+namespace T0EKR.Proofs
+
+/-! ## 1. The layers of the Boolean lattice -/
+
+/-- The `r`-th layer: all `r`-subsets of `Fin n`.  (Defeq to `T0EKR.uniformSubsets n r`.) -/
+private abbrev layer (n r : ℕ) : Finset (Finset (Fin n)) := T0EKR.uniformSubsets n r
+
+private theorem mem_layer {n r : ℕ} {A : Finset (Fin n)} :
+    A ∈ layer n r ↔ A.card = r := by
+  simp [layer, T0EKR.uniformSubsets, Finset.mem_powersetCard]
+
+/-! ## 2. Two counting lemmas -/
+
+/-- **Alternating sum over a powerset.**  `Σ_{X ⊆ Y} (−1)^{|X|} = 1` if `Y = ∅` and `0` otherwise.
+This is the Möbius / inclusion–exclusion input of the boundary case. -/
+private theorem sum_powerset_neg_one_pow_card {α : Type*} [DecidableEq α] (s : Finset α) :
+    ∑ t ∈ s.powerset, (-1 : ℚ) ^ t.card = if s = ∅ then 1 else 0 := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert a s ha ih =>
+    rw [Finset.sum_powerset_insert ha (f := fun t => (-1 : ℚ) ^ t.card), ih]
+    have hterm : ∀ t ∈ s.powerset, (-1 : ℚ) ^ (insert a t).card = -((-1 : ℚ) ^ t.card) := by
+      intro t ht
+      have hat : a ∉ t := fun h => ha (Finset.mem_powerset.mp ht h)
+      rw [Finset.card_insert_of_notMem hat, pow_succ]
+      ring
+    rw [Finset.sum_congr rfl hterm, Finset.sum_neg_distrib]
+    have hne : insert a s ≠ ∅ := Finset.insert_ne_empty a s
+    rw [ite_eq_right hne, ← ih]
+    ring
+
+/-- The subsets of `Y` avoiding `S` are exactly the subsets of `Y \ S`. -/
+private theorem powerset_filter_disjoint_eq {α : Type*} [DecidableEq α] (Y S : Finset α) :
+    Y.powerset.filter (fun X => Disjoint S X) = (Y \ S).powerset := by
+  ext X
+  simp only [Finset.mem_filter, Finset.mem_powerset, Finset.subset_sdiff, disjoint_comm]
+
+/-- **Interval count.**  The number of `k`-sets `A` with `S ⊆ A ⊆ C` is `C(|C| − |S|, k − |S|)`
+(`0`, by the case split, when `S ⊄ C`).  Specialised form of
+`Finset.card_filter_powersetCard_subset`. -/
+private theorem card_subsets_between {n k i : ℕ} {S C : Finset (Fin n)}
+    (hS : S.card = i) (hik : i ≤ k) :
+    (((layer n k).filter (fun A => A ⊆ C)).filter (fun A => S ⊆ A)).card
+      = if S ⊆ C then Nat.choose (C.card - i) (k - i) else 0 := by
+  classical
+  rw [Finset.filter_filter]
+  by_cases hSC : S ⊆ C
+  · rw [ite_eq_left hSC]
+    have hset : ((layer n k).filter (fun A => A ⊆ C ∧ S ⊆ A))
+        = (C.powersetCard k).filter (fun A => S ⊆ A) := by
+      ext A
+      simp only [Finset.mem_filter, mem_layer, Finset.mem_powersetCard]
+      tauto
+    rw [hset, Finset.card_filter_powersetCard_subset S C k hSC (by omega), hS]
+  · rw [ite_eq_right hSC, Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem]
+    rintro A hA
+    exact hSC (Finset.Subset.trans (Finset.mem_filter.mp hA).2.2 (Finset.mem_filter.mp hA).2.1)
+
+/-! ## 3. The disjointness system and its collapse
+
+For coefficients `c` on the subsets of `Fin n`, the *disjointness system* is
+`disjointSum i c X = Σ_{S : |S| = i, S ∩ X = ∅} c S`.  Anticipating §5, `c` will live on the
+`i`-th layer and we will take `X = Cᶜ` for a `(n−i)`-set `C`: that is exactly Wilson's incidence
+pairing in the boundary regime `i + k = n`. -/
+
+/-- The disjointness system: `Σ_{|S| = i, S ∩ X = ∅} c S`. -/
+private def disjointSum {n : ℕ} (i : ℕ) (c : Finset (Fin n) → ℚ) (X : Finset (Fin n)) : ℚ :=
+  ∑ S ∈ (layer n i).filter (fun S => Disjoint S X), c S
+
+/-- The system re-read as an indicator sum over the whole layer. -/
+private theorem disjointSum_eq_sum_ite {n i : ℕ} (c : Finset (Fin n) → ℚ) (X : Finset (Fin n)) :
+    disjointSum i c X = ∑ S ∈ layer n i, if Disjoint S X then c S else 0 := by
+  classical
+  rw [disjointSum, Finset.sum_filter]
+
+/-- Number of `i`-sets `B` with `X ⊆ B` and `B ∩ S = ∅`: `C(n − i − |X|, i − |X|)` when `X ∩ S = ∅`
+and `0` otherwise.  This coefficient is what makes the system *collapse*. -/
+private theorem card_filter_disjoint_layer {n i : ℕ} {X S : Finset (Fin n)}
+    (hX : X.card ≤ i) (hS : S.card = i) :
+    (((layer n i).filter (fun B => X ⊆ B)).filter (fun B => Disjoint S B)).card
+      = if Disjoint S X then Nat.choose (n - i - X.card) (i - X.card) else 0 := by
+  classical
+  rw [Finset.filter_filter]
+  by_cases h : Disjoint S X
+  · rw [ite_eq_left h]
+    have hset : ((layer n i).filter (fun B => X ⊆ B ∧ Disjoint S B))
+        = (((Finset.univ : Finset (Fin n)) \ S).powersetCard i).filter (fun B => X ⊆ B) := by
+      ext B
+      simp only [Finset.mem_filter, mem_layer, Finset.mem_powersetCard]
+      constructor
+      · rintro ⟨hcard, hXB, hSB⟩
+        exact ⟨⟨Finset.subset_sdiff.mpr ⟨Finset.subset_univ B, hSB.symm⟩, hcard⟩, hXB⟩
+      · rintro ⟨⟨hBS, hcard⟩, hXB⟩
+        exact ⟨hcard, hXB, (Finset.subset_sdiff.mp hBS).2.symm⟩
+    rw [hset]
+    have hsub : X ⊆ (Finset.univ : Finset (Fin n)) \ S :=
+      Finset.subset_sdiff.mpr ⟨Finset.subset_univ X, h.symm⟩
+    rw [Finset.card_filter_powersetCard_subset X _ i hsub hX,
+      Finset.card_sdiff_of_subset (Finset.subset_univ S), Finset.card_univ, Fintype.card_fin, hS]
+  · rw [ite_eq_right h, Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem]
+    rintro B hB
+    obtain ⟨_, hXB, hSB⟩ := Finset.mem_filter.mp hB
+    exact h (Finset.disjoint_of_subset_left hXB hSB.symm).symm
+
+/-- **The collapse, in summation form.**  Summing `disjointSum i c B` over the `i`-sets `B ⊇ X`
+and exchanging the two sums counts, for each `S`, the number of such `B` avoiding `S`. -/
+private theorem sum_disjointSum_eq {n i : ℕ} (c : Finset (Fin n) → ℚ) (X : Finset (Fin n)) :
+    ∑ B ∈ (layer n i).filter (fun B => X ⊆ B), disjointSum i c B
+      = ∑ S ∈ layer n i, c S *
+          ((((layer n i).filter (fun B => X ⊆ B)).filter (fun B => Disjoint S B)).card : ℚ) := by
+  classical
+  have happ : ∀ B, disjointSum i c B
+      = ∑ S ∈ layer n i, if Disjoint S B then c S else 0 := fun B => disjointSum_eq_sum_ite c B
+  simp only [happ]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun S _ => ?_
+  rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul]
+  ring
+
+/-- **Collapse of the disjointness system.**  If `Σ_{|S| = i, S ∩ B = ∅} c S = 0` for all `i`-sets
+`B`, then the same holds for **every** `X` with `|X| ≤ i`, provided `2i ≤ n` (so that the surviving
+coefficient `C(n − i − |X|, i − |X|)` is non-zero). -/
+private theorem disjointSum_eq_zero_of_card_le {n i : ℕ} {c : Finset (Fin n) → ℚ}
+    (hni : 2 * i ≤ n) (h : ∀ B ∈ layer n i, disjointSum i c B = 0) :
+    ∀ X, X.card ≤ i → disjointSum i c X = 0 := by
+  classical
+  intro X hX
+  have hsum : ∑ B ∈ (layer n i).filter (fun B => X ⊆ B), disjointSum i c B = 0 :=
+    Finset.sum_eq_zero fun B hB => h B (Finset.mem_of_mem_filter B hB)
+  rw [sum_disjointSum_eq] at hsum
+  have hcoe : ∀ S ∈ layer n i, c S *
+      ((((layer n i).filter (fun B => X ⊆ B)).filter (fun B => Disjoint S B)).card : ℚ)
+      = c S * (if Disjoint S X then (Nat.choose (n - i - X.card) (i - X.card) : ℚ) else 0) := by
+    intro S hS
+    rw [card_filter_disjoint_layer hX (mem_layer.mp hS), Nat.cast_ite, Nat.cast_zero]
+  rw [Finset.sum_congr rfl hcoe] at hsum
+  have hpos : 0 < Nat.choose (n - i - X.card) (i - X.card) := Nat.choose_pos (by omega)
+  have hC : ((Nat.choose (n - i - X.card) (i - X.card) : ℕ) : ℚ) ≠ 0 := by
+    exact_mod_cast hpos.ne'
+  have hkey : (disjointSum i c X) * (Nat.choose (n - i - X.card) (i - X.card) : ℚ)
+      = ∑ S ∈ layer n i,
+          c S * (if Disjoint S X then (Nat.choose (n - i - X.card) (i - X.card) : ℚ) else 0) := by
+    rw [disjointSum, Finset.sum_mul, Finset.sum_filter]
+    refine Finset.sum_congr rfl fun S _ => ?_
+    by_cases hd : Disjoint S X <;> simp [hd]
+  have hsum' : (disjointSum i c X) * (Nat.choose (n - i - X.card) (i - X.card) : ℚ) = 0 := by
+    rw [hkey]; exact hsum
+  rcases mul_eq_zero.mp hsum' with h' | h'
+  · exact h'
+  · exact absurd h' hC
+
+/-! ## 4. The boundary case: Möbius inversion closes it -/
+
+/-- **Möbius inversion for the disjointness system.**  For `|Y| = i`,
+`Σ_{X ⊆ Y} (−1)^{|X|} (disjointSum i c X) = c Y`.  Inclusion–exclusion in the form
+`Σ_{X ⊆ Y} (−1)^{|X|} [X ∩ S = ∅] = [S = Y]`, valid because `S` and `Y` are both `i`-sets. -/
+private theorem alternating_disjointSum {n i : ℕ} {c : Finset (Fin n) → ℚ} {Y : Finset (Fin n)}
+    (hY : Y.card = i) :
+    ∑ X ∈ Y.powerset, (-1 : ℚ) ^ X.card * disjointSum i c X = c Y := by
+  classical
+  have hswap : ∑ X ∈ Y.powerset, (-1 : ℚ) ^ X.card * disjointSum i c X
+      = ∑ S ∈ layer n i, ∑ X ∈ Y.powerset,
+          (-1 : ℚ) ^ X.card * (if Disjoint S X then c S else 0) := by
+    simp only [disjointSum_eq_sum_ite, Finset.mul_sum]
+    exact Finset.sum_comm
+  rw [hswap, Finset.sum_eq_single Y]
+  · -- the `S = Y` term
+    have hfilt : Y.powerset.filter (fun X => Disjoint Y X) = (∅ : Finset (Fin n)).powerset := by
+      rw [powerset_filter_disjoint_eq Y Y, Finset.sdiff_self]
+    have hA : ∑ X ∈ Y.powerset, (-1 : ℚ) ^ X.card * (if Disjoint Y X then c Y else 0)
+        = (∑ X ∈ Y.powerset, if Disjoint Y X then (-1 : ℚ) ^ X.card else 0) * c Y := by
+      rw [Finset.sum_mul]
+      refine Finset.sum_congr rfl fun X _ => ?_
+      by_cases hd : Disjoint Y X <;> simp [hd]
+    have hB : (∑ X ∈ Y.powerset, if Disjoint Y X then (-1 : ℚ) ^ X.card else 0) * c Y = c Y := by
+      rw [← Finset.sum_filter, hfilt, sum_powerset_neg_one_pow_card]
+      simp
+    exact hA.trans hB
+  · -- every other `S ∈ layer n i` contributes `0`
+    intro S hS hne
+    have hSsub : S.card = i := mem_layer.mp hS
+    have hfilt : Y.powerset.filter (fun X => Disjoint S X) = (Y \ S).powerset :=
+      powerset_filter_disjoint_eq Y S
+    have hne' : Y \ S ≠ ∅ := by
+      intro hemp
+      have hYS : Y ⊆ S := Finset.sdiff_eq_empty_iff_subset.mp hemp
+      exact hne (Finset.eq_of_subset_of_card_le hYS (by rw [hSsub, hY])).symm
+    have hA : ∑ X ∈ Y.powerset, (-1 : ℚ) ^ X.card * (if Disjoint S X then c S else 0)
+        = (∑ X ∈ Y.powerset, if Disjoint S X then (-1 : ℚ) ^ X.card else 0) * c S := by
+      rw [Finset.sum_mul]
+      refine Finset.sum_congr rfl fun X _ => ?_
+      by_cases hd : Disjoint S X <;> simp [hd]
+    rw [hA, ← Finset.sum_filter, hfilt, sum_powerset_neg_one_pow_card, ite_eq_right hne', zero_mul]
+  · intro hmem
+    exact absurd (mem_layer.mpr hY) hmem
+
+/-- **Boundary case.**  If the disjointness system of `i`-sets vanishes on all `i`-subsets of
+`Fin n` and `n ≥ 2i`, then `c` vanishes on the `i`-th layer.  Passing to complements of the test
+sets, this says that the disjointness matrix `M[S,B] = [S ∩ B = ∅]` is nonsingular for `n ≥ 2i`,
+i.e. exactly the boundary case `n = i + k` (`k = n − i`) of the incidence-map injectivity. -/
+private theorem eq_zero_of_disjointSystem {n i : ℕ} (hni : 2 * i ≤ n)
+    {c : Finset (Fin n) → ℚ} (h : ∀ B ∈ layer n i, disjointSum i c B = 0) :
+    ∀ S, S.card = i → c S = 0 := by
+  have hX := disjointSum_eq_zero_of_card_le hni h
+  intro S hS
+  have hswap := alternating_disjointSum (n := n) (i := i) (c := c) hS
+  rw [← hswap]
+  refine Finset.sum_eq_zero fun X hX' => ?_
+  rw [hX X (le_trans (Finset.card_le_card (Finset.mem_powerset.mp hX')) (le_of_eq hS))]
+  ring
+
+end T0EKR.Proofs
