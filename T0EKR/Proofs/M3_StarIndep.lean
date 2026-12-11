@@ -336,40 +336,67 @@ private theorem Zmap_compl_eq_disjointSum {n i : ℕ} (c : Finset (Fin n) → �
   · rw [ite_eq_right h,
       ite_eq_right (fun hd => h (Finset.subset_sdiff.mpr ⟨Finset.subset_univ S, hd⟩))]
 
-/-- **Boundary injectivity of the incidence map**, in the `Z_{i,n−i}` form: if `Z_{i,·} c` vanishes on
+/-- **Boundary injectivity of the incidence map** (conditional form, taking the boundary statement
+of §4 as a hypothesis): if `Z_{i,·} c` vanishes on the `(n−i)`-layer then the disjointness system of
+`c` vanishes on the `i`-layer (complementing the test sets), and the boundary hypothesis gives
+`c = 0` on the `i`-th layer. -/
+private theorem Zmap_eq_zero_boundary_of {n i : ℕ}
+    (hbound : ∀ d : Finset (Fin n) → ℚ, (∀ B ∈ layer n i, disjointSum i d B = 0) →
+      ∀ S, S.card = i → d S = 0)
+    {c : Finset (Fin n) → ℚ} (h : ∀ C ∈ layer n (n - i), Zmap i c C = 0) :
+    ∀ S, S.card = i → c S = 0 :=
+  hbound c fun B hB => by
+    rw [← Zmap_compl_eq_disjointSum c B]
+    exact h _ (mem_layer.mpr (by
+      rw [Finset.card_sdiff_of_subset (Finset.subset_univ B), Finset.card_univ, Fintype.card_fin,
+        mem_layer.mp hB]))
+
+/-- **Boundary injectivity of the incidence map** (§4 in the `Z` language): if `Z_{i,·} c` vanishes on
 the `(n−i)`-th layer and `n ≥ 2i`, then `c` vanishes on the `i`-th layer. -/
 private theorem Zmap_eq_zero_boundary {n i : ℕ} (hni : 2 * i ≤ n) {c : Finset (Fin n) → ℚ}
     (h : ∀ C ∈ layer n (n - i), Zmap i c C = 0) :
-    ∀ S, S.card = i → c S = 0 := by
-  refine eq_zero_of_disjointSystem hni fun B hB => ?_
-  have hBcard : B.card = i := mem_layer.mp hB
-  rw [← Zmap_compl_eq_disjointSum c B]
-  refine h _ (mem_layer.mpr ?_)
-  rw [Finset.card_sdiff_of_subset (Finset.subset_univ B), Finset.card_univ, Fintype.card_fin,
-    hBcard]
+    ∀ S, S.card = i → c S = 0 :=
+  Zmap_eq_zero_boundary_of (fun _d hd => eq_zero_of_disjointSystem hni hd) h
 
-/-- **`Z_{i,k}` is injective for `i + k ≤ n`** (§5, the main reduction).  Proof: a vanishing
-`Z_{i,k} c` implies `Z_{k,n−i}(Z_{i,k} c) = 0` (each term vanishes), and by the composition identity
-this is `C(n−2i, k−i) · Z_{i,n−i} c`, whose non-zero scalar factor forces `Z_{i,n−i} c = 0`; the
-boundary case `Zmap_eq_zero_boundary` then gives `c = 0`. -/
+/-- **The window reduction, step 1.**  If `Z_{i,k} c` vanishes on the whole `k`-th layer, then
+`Z_{k,n−i}(Z_{i,k} c)` vanishes, and by the composition identity of §5 this is
+`C(n−2i, k−i) · Z_{i,n−i} c`; the scalar is non-zero, so `Z_{i,n−i} c` vanishes on the `(n−i)`-th
+layer.  In other words: **only the boundary window `i + k = n` has to be checked**. -/
+private theorem Zmap_eq_zero_of_layer_eq_zero {n i k : ℕ} (hik : i ≤ k) (hikn : i + k ≤ n)
+    {c : Finset (Fin n) → ℚ} (h : ∀ A ∈ layer n k, Zmap i c A = 0) :
+    ∀ C ∈ layer n (n - i), Zmap i c C = 0 := by
+  have hK : (Nat.choose (n - 2 * i) (k - i) : ℚ) ≠ 0 := by
+    have hpos : 0 < Nat.choose (n - 2 * i) (k - i) := Nat.choose_pos (by omega)
+    exact_mod_cast hpos.ne'
+  intro C hC
+  have hCcard : C.card = n - i := mem_layer.mp hC
+  have hzero : ∑ A ∈ (layer n k).filter (fun A => A ⊆ C), Zmap i c A = 0 :=
+    Finset.sum_eq_zero fun A hA => h A (Finset.mem_of_mem_filter A hA)
+  rw [sum_Zmap_eq hCcard hik c] at hzero
+  rcases mul_eq_zero.mp hzero with h' | h'
+  · exact absurd h' hK
+  · exact h'
+
+/-- **Window reduction (conditional form).**  If the *boundary* incidence map `Z_{i,n−i}` is
+injective — equivalently, the disjointness system of the `i`-subsets of `Fin n` has trivial kernel —
+then `Z_{i,k}` is injective for every `k` with `i ≤ k` and `i + k ≤ n`.  (Here the boundary statement
+is taken as a hypothesis, isolating the reduction; §4 discharges it unconditionally.) -/
+private theorem Zmap_injective_of_boundary {n i k : ℕ} (hik : i ≤ k) (hikn : i + k ≤ n)
+    (hbound : ∀ d : Finset (Fin n) → ℚ, (∀ B ∈ layer n i, disjointSum i d B = 0) →
+      ∀ S, S.card = i → d S = 0)
+    {c : Finset (Fin n) → ℚ} (h : ∀ A ∈ layer n k, Zmap i c A = 0) :
+    ∀ S, S.card = i → c S = 0 :=
+  Zmap_eq_zero_boundary_of hbound (Zmap_eq_zero_of_layer_eq_zero hik hikn h)
+
+/-- **`Z_{i,k}` is injective for `i + k ≤ n`** (§5, the main reduction, unconditional).
+Proof: a vanishing `Z_{i,k} c` forces `Z_{i,n−i} c = 0` (the window reduction above), and the boundary
+case `Zmap_eq_zero_boundary` (§4, valid since `i + k ≤ n` with `i ≤ k` gives `2i ≤ n`) then gives
+`c = 0`. -/
 private theorem Zmap_injective {n i k : ℕ} (hik : i ≤ k) (hikn : i + k ≤ n)
     {c : Finset (Fin n) → ℚ} (h : ∀ A ∈ layer n k, Zmap i c A = 0) :
-    ∀ S, S.card = i → c S = 0 := by
-  have hkn : k ≤ n - i := by omega
-  have h2i : 2 * i ≤ n := by omega
-  have hstep : ∀ C ∈ layer n (n - i), Zmap i c C = 0 := by
-    intro C hC
-    have hCcard : C.card = n - i := mem_layer.mp hC
-    have hzero : ∑ A ∈ (layer n k).filter (fun A => A ⊆ C), Zmap i c A = 0 :=
-      Finset.sum_eq_zero fun A hA => h A (Finset.mem_of_mem_filter A hA)
-    rw [sum_Zmap_eq hCcard hik c] at hzero
-    have hK : (Nat.choose (n - 2 * i) (k - i) : ℚ) ≠ 0 := by
-      have hpos : 0 < Nat.choose (n - 2 * i) (k - i) := Nat.choose_pos (by omega)
-      exact_mod_cast hpos.ne'
-    rcases mul_eq_zero.mp hzero with h' | h'
-    · exact absurd h' hK
-    · exact h'
-  exact Zmap_eq_zero_boundary h2i hstep
+    ∀ S, S.card = i → c S = 0 :=
+  Zmap_injective_of_boundary hik hikn
+    (fun _d hd => eq_zero_of_disjointSystem (by omega) hd) h
 
 /-! ## 6. Star vectors: linear independence, and `dim F_i = C(n,i)`
 
@@ -474,5 +501,37 @@ private theorem finrank_span_starVec {n i k : ℕ} (hik : i ≤ k) (hikn : i + k
         (Set.range (fun S : {S : Finset (Fin n) // S.card = i} => starVec k S.1)))
       = Nat.choose n i := by
   rw [finrank_span_eq_card (starVec_linearIndependent hik hikn), card_layer_subtype]
+
+/-! ## 7. Note on scope: what this closes and what remains
+
+**Closed here** (kernel-checked, `private`, no `sorry`/axioms beyond `propext`, `Classical.choice`,
+`Quot.sound`): the M3 gap "`dim F_i = C(n,i)`", in the strong form
+`finrank_span_starVec : dim span{u_S : |S| = i} = C(n,i)` for `i + k ≤ n` (and hence, by
+`eq_zero_of_sum_smul_starVec`, `starVec_linearIndependent`).  The route is
+
+1. `sum_Zmap_eq` — the composition identity `Z_{k,n−i} ∘ Z_{i,k} = C(n−2i, k−i) · Z_{i,n−i}`
+   (`Zmap_eq_zero_of_layer_eq_zero`, `Zmap_injective_of_boundary`): the general case reduces to the
+   boundary window `i + k = n`;
+2. `disjointSum_eq_zero_of_card_le` + `alternating_disjointSum` + `eq_zero_of_disjointSystem` —
+   the boundary case `n = i + k` by double counting plus Möbius inversion, which is exactly
+   nonsingularity of the disjointness matrix `M[S,B] = [S ∩ B = ∅]` for `n ≥ 2i`.  No Johnson-scheme
+   eigenmatrix, no Kneser-graph spectrum, no Gram–Schmidt is needed.
+
+**Remaining M3 gaps** (unchanged by this file, tracked in `w8/AUDIT_W8B.md`): Lemma A.1 for `j ≥ 1`
+(the `ℓ < j ⇒ W_{ℓ,j} u = 0` row-space step — this file supplies the independence of the star
+family that such statements consume, but does not prove A.1 itself), and the Lemma 3.2/3.3
+`‖h_j‖²` assembly layer.
+
+**Not in this file, but now unlocked**: with `dim F_i = C(n,i)` available and
+`span_starVec_card_le_eq_span_card` from `M3_JohnsonScheme.lean`, the two star filtrations are the
+"correct" `C(n,i)`-dimensional layers, so the projection/annihilator computations of
+`feat/t0-m3-r` (`projection_norm_decomposition`) can be assembled into M3.2 without a conditional
+independence hypothesis.  The results here are `private`; promoting them to a milestone binding is
+the assembly PR's job (and needs `roadmap.json`, which this lane must not touch).
+
+**Honest scope limits**: the results are for `i ≤ k` and `i + k ≤ n`; for `i + k > n` the statement is
+false and the counterexample `stars_dependent_four_three_two` of `M3_JohnsonScheme.lean` is the
+witness.  The `i = k` case (`n ≥ 2i` is still assumed in the §4 machinery) is in fact true without
+that hypothesis, but nothing here depends on it. -/
 
 end T0EKR.Proofs
