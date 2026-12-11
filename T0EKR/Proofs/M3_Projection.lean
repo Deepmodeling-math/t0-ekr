@@ -617,4 +617,267 @@ private theorem iSup_range_eigenspace_eq {n k : ℕ} (hn : 2 * k < n) :
   exact (kneserEigenspace_le_filtration n k j).trans
     (starFiltration_mono (by rw [Finset.mem_range] at hj; omega))
 
+/-! ## 3. The projection layer: explicit inner product, self-adjointness, orthogonality,
+orthogonal decomposition and `Σ ‖h_i‖² = ‖h‖² = |F|`
+
+The inner product of two functions of the `k`-th layer is the explicit sum over the `k`-uniform
+subsets, `⟨f,g⟩ = Σ_{|B| = k} f B * g B` (blueprint §0; the layer carries the Johnson-scheme
+bilinear form).  On this form:
+
+* `A = kneserLM n k` is **self-adjoint** (`layerIP_kneserLM_comm`), because the Kneser relation
+  `Disjoint` is symmetric and the double sum over the disjoint pairs can be swapped;
+* `E i ⟂ E j` for `i ≠ j` (`layerIP_eigenspace_orthogonal`): `λ i · ⟨v,w⟩ = ⟨A v, w⟩ =
+  ⟨v, A w⟩ = λ j · ⟨v,w⟩` and `λ i ≠ λ j` (`lam_ne`);
+* every `h ∈ V k` splits as `h = Σ_{i ≤ k} h_i` with `h_i ∈ E i` (`exists_sum_eigenspace`),
+  by iterating `filtration_eq_sup_eigenspace`;
+* for pairwise orthogonal pieces the norm is additive (`layerIP_sum_self_of_orthogonal`), hence
+  `Σ ‖h_i‖² = ‖h‖²`;
+* for the indicator vector `h = 1_F` of a `k`-uniform family `F ⊆ uniformSubsets n k` one has
+  `‖h‖² = |F|` (`layerIP_indicator_self`, `projection_norm_decomposition`). -/
+
+/-- The explicit inner product of the `k`-th layer: `⟨f,g⟩ = Σ_{|B| = k} f B * g B`. -/
+private def layerIP (n k : ℕ) (f g : Finset (Fin n) → ℚ) : ℚ :=
+  ∑ B ∈ T0EKR.uniformSubsets n k, f B * g B
+
+private theorem layerIP_comm {n k : ℕ} (f g : Finset (Fin n) → ℚ) :
+    layerIP n k f g = layerIP n k g f := by
+  rw [layerIP, layerIP]
+  exact Finset.sum_congr rfl fun B _ => mul_comm _ _
+
+private theorem layerIP_smul_left {n k : ℕ} (c : ℚ) (f g : Finset (Fin n) → ℚ) :
+    layerIP n k (c • f) g = c * layerIP n k f g := by
+  rw [layerIP, layerIP, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun B _ => ?_
+  rw [Pi.smul_apply, smul_eq_mul, mul_assoc]
+
+private theorem layerIP_smul_right {n k : ℕ} (c : ℚ) (f g : Finset (Fin n) → ℚ) :
+    layerIP n k f (c • g) = c * layerIP n k f g := by
+  rw [layerIP_comm, layerIP_smul_left, layerIP_comm]
+
+private theorem layerIP_sum_left {ι : Type*} {n k : ℕ} (s : Finset ι)
+    (f : ι → Finset (Fin n) → ℚ) (g : Finset (Fin n) → ℚ) :
+    layerIP n k (∑ i ∈ s, f i) g = ∑ i ∈ s, layerIP n k (f i) g := by
+  have h1 : ∀ B ∈ T0EKR.uniformSubsets n k, (∑ i ∈ s, f i) B * g B
+      = ∑ i ∈ s, f i B * g B := by
+    intro B _
+    rw [Finset.sum_apply, Finset.sum_mul]
+  rw [layerIP, Finset.sum_congr rfl h1, Finset.sum_comm]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [layerIP]
+
+private theorem layerIP_sum_right {ι : Type*} {n k : ℕ} (s : Finset ι)
+    (f : ι → Finset (Fin n) → ℚ) (g : Finset (Fin n) → ℚ) :
+    layerIP n k g (∑ i ∈ s, f i) = ∑ i ∈ s, layerIP n k g (f i) := by
+  have h1 : ∀ B ∈ T0EKR.uniformSubsets n k, g B * (∑ i ∈ s, f i) B
+      = ∑ i ∈ s, g B * f i B := by
+    intro B _
+    rw [Finset.sum_apply, Finset.mul_sum]
+  rw [layerIP, Finset.sum_congr rfl h1, Finset.sum_comm]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [layerIP]
+
+/-- **`A` on the `k`-th layer, as a sum over the disjoint `k`-sets.** -/
+private theorem kneserOp_apply {n k : ℕ} (f : Finset (Fin n) → ℚ) {B : Finset (Fin n)}
+    (hB : B.card = k) :
+    kneserOp n k f B
+      = ∑ A ∈ T0EKR.uniformSubsets n k, (if Disjoint A B then f A else 0) := by
+  rw [kneserOp, ite_eq_left hB, Finset.sum_filter]
+
+/-- **`A` is self-adjoint for the layer inner product**: `⟨A f, g⟩ = ⟨f, A g⟩`.
+Both sides are the same double sum over the disjoint pairs `(A, B)` of `k`-sets. -/
+private theorem layerIP_kneserLM_comm {n k : ℕ} (f g : Finset (Fin n) → ℚ) :
+    layerIP n k (kneserLM n k f) g = layerIP n k f (kneserLM n k g) := by
+  have hU : ∀ B ∈ T0EKR.uniformSubsets n k, B.card = k := fun B hB => mem_uniformSubsets.mp hB
+  have hswap : ∀ A B : Finset (Fin n), (if Disjoint A B then f A * g B else 0)
+      = (if Disjoint B A then f A * g B else 0) := by
+    intro A B
+    by_cases h : Disjoint A B
+    · rw [ite_eq_left h, ite_eq_left h.symm]
+    · rw [ite_eq_right h, ite_eq_right (fun h' => h h'.symm)]
+  calc layerIP n k (kneserLM n k f) g
+      = ∑ B ∈ T0EKR.uniformSubsets n k, ∑ A ∈ T0EKR.uniformSubsets n k,
+          (if Disjoint A B then f A * g B else 0) := by
+        rw [layerIP]
+        refine Finset.sum_congr rfl fun B hB => ?_
+        show kneserOp n k f B * g B = _
+        rw [kneserOp_apply f (hU B hB), Finset.sum_mul]
+        exact Finset.sum_congr rfl fun A _ => by
+          by_cases h : Disjoint A B <;> simp [h]
+    _ = ∑ A ∈ T0EKR.uniformSubsets n k, ∑ B ∈ T0EKR.uniformSubsets n k,
+          (if Disjoint A B then f A * g B else 0) := Finset.sum_comm
+    _ = ∑ A ∈ T0EKR.uniformSubsets n k, ∑ B ∈ T0EKR.uniformSubsets n k,
+          (if Disjoint B A then f A * g B else 0) :=
+        Finset.sum_congr rfl fun A _ => Finset.sum_congr rfl fun B _ => hswap A B
+    _ = layerIP n k f (kneserLM n k g) := by
+        rw [layerIP]
+        refine Finset.sum_congr rfl fun A hA => ?_
+        show _ = f A * kneserOp n k g A
+        rw [kneserOp_apply g (hU A hA), Finset.mul_sum]
+        exact Finset.sum_congr rfl fun B _ => by
+          by_cases h : Disjoint B A <;> simp [h]
+
+/-- **Distinct layers are orthogonal**: `E i ⟂ E j` for `i ≠ j` (`i, j ≤ k`, `2k < n`).
+`⟨v,w⟩` is an eigenvector pairing for two different eigenvalues of the self-adjoint `A`, hence
+vanishes. -/
+private theorem layerIP_eigenspace_orthogonal {n k i j : ℕ} (hij : i ≠ j) (hik : i ≤ k)
+    (hjk : j ≤ k) (hn : 2 * k < n) {v w : Finset (Fin n) → ℚ}
+    (hv : v ∈ kneserEigenspace n k i) (hw : w ∈ kneserEigenspace n k j) :
+    layerIP n k v w = 0 := by
+  have hvA : kneserLM n k v = lam n k i • v := kneserEigenspace_scalar hv
+  have hwA : kneserLM n k w = lam n k j • w := kneserEigenspace_scalar hw
+  have hsym := layerIP_kneserLM_comm (n := n) (k := k) v w
+  rw [hvA, hwA, layerIP_smul_left, layerIP_smul_right] at hsym
+  have hz : (lam n k i - lam n k j) * layerIP n k v w = 0 := by
+    rw [sub_mul, hsym, sub_self]
+  have hne : lam n k i - lam n k j ≠ 0 := by
+    rcases lt_or_gt_of_ne hij with hlt | hlt
+    · exact sub_ne_zero.mpr (Ne.symm (lam_ne (i := j) (j := i) hlt hjk hn))
+    · exact sub_ne_zero.mpr (lam_ne (i := i) (j := j) hlt hik hn)
+  exact (mul_eq_zero.mp hz).resolve_left hne
+
+/-- **Existence of the layer decomposition**: every `h ∈ V k` is a sum `Σ_{i ≤ k} h_i` with
+`h_i ∈ E i`.  Iterate `V i = V(i−1) ⊔ E i` downwards from `V k`. -/
+private theorem exists_sum_eigenspace {n k : ℕ} (hn : 2 * k < n) {h : Finset (Fin n) → ℚ}
+    (hh : h ∈ starFiltration n k k) :
+    ∃ hf : ℕ → Finset (Fin n) → ℚ,
+      (∀ i ≤ k, hf i ∈ kneserEigenspace n k i) ∧
+        h = ∑ i ∈ Finset.range (k + 1), hf i := by
+  suffices H : ∀ i, i ≤ k → ∀ h ∈ starFiltration n k i, ∃ hf : ℕ → Finset (Fin n) → ℚ,
+      (∀ j ≤ i, hf j ∈ kneserEigenspace n k j) ∧ h = ∑ j ∈ Finset.range (i + 1), hf j by
+    exact H k le_rfl h hh
+  intro i
+  induction i with
+  | zero =>
+    intro _ h hh
+    refine ⟨fun _ => h, ?_, ?_⟩
+    · intro j hj
+      have hj0 : j = 0 := by omega
+      rw [hj0]
+      exact filtration_zero_le_eigenspace hh
+    · rw [Finset.range_one, Finset.sum_singleton]
+  | succ m ih =>
+    intro hmk h hh
+    have hm : m ≤ k := by omega
+    rw [filtration_eq_sup_eigenspace (n := n) (k := k) (i := m + 1) (by omega) hmk hn,
+      Nat.add_sub_cancel] at hh
+    obtain ⟨a, ha, b, hb, hab⟩ := Submodule.mem_sup.mp hh
+    obtain ⟨hf, hfE, hfeq⟩ := ih hm a ha
+    refine ⟨Function.update hf (m + 1) b, ?_, ?_⟩
+    · intro j hj
+      by_cases hjm : j = m + 1
+      · rw [hjm, Function.update_self]
+        exact hb
+      · rw [Function.update_of_ne (a := j) (a' := m + 1) hjm]
+        exact hfE j (by omega)
+    · rw [Finset.range_add_one (n := m + 1), Finset.sum_insert (by simp), Function.update_self]
+      have hsum : (∑ j ∈ Finset.range (m + 1), Function.update hf (m + 1) b j)
+          = ∑ j ∈ Finset.range (m + 1), hf j := by
+        refine Finset.sum_congr rfl fun j hj => ?_
+        rw [Finset.mem_range] at hj
+        have hne : j ≠ m + 1 := by omega
+        exact Function.update_of_ne (a := j) (a' := m + 1) hne b hf
+      rw [hsum, ← hfeq, ← hab, add_comm]
+
+/-- **The norm is additive over pairwise orthogonal pieces**: if the `hf i` (`i ∈ s`) are pairwise
+orthogonal then `‖Σ hf i‖² = Σ ‖hf i‖²`. -/
+private theorem layerIP_sum_self_of_orthogonal {ι : Type*} {n k : ℕ} {s : Finset ι}
+    {hf : ι → Finset (Fin n) → ℚ}
+    (horth : ∀ i ∈ s, ∀ j ∈ s, i ≠ j → layerIP n k (hf i) (hf j) = 0) :
+    layerIP n k (∑ i ∈ s, hf i) (∑ i ∈ s, hf i)
+      = ∑ i ∈ s, layerIP n k (hf i) (hf i) := by
+  rw [layerIP_sum_left]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  rw [layerIP_sum_right]
+  rw [Finset.sum_eq_single i (fun j hj hji => horth i hi j hj (Ne.symm hji)) (fun h => absurd hi h)]
+
+/-- The indicator vector of a family of `k`-subsets. -/
+private def indicatorFun {n : ℕ} (F : Finset (Finset (Fin n))) : Finset (Fin n) → ℚ :=
+  fun B => if B ∈ F then 1 else 0
+
+/-- A `k`-uniform family's indicator is a sum of star indicators: `1_F = Σ_{B ∈ F} u_B`. -/
+private theorem indicatorFun_eq_sum_starFun {n k : ℕ} {F : Finset (Finset (Fin n))}
+    (hF : ∀ B ∈ F, B.card = k) :
+    indicatorFun F = ∑ B ∈ F, starFun n k B := by
+  funext A
+  rw [Finset.sum_apply]
+  show (if A ∈ F then (1 : ℚ) else 0) = ∑ B ∈ F, starFun n k B A
+  by_cases hA : A.card = k
+  · have hfilter : F.filter (fun B => B ⊆ A) = if A ∈ F then {A} else ∅ := by
+      by_cases hmem : A ∈ F
+      · rw [ite_eq_left hmem]
+        ext B
+        rw [Finset.mem_filter, Finset.mem_singleton]
+        refine ⟨fun h => Finset.eq_of_subset_of_card_le h.2 (by simp [hA, hF B h.1]), ?_⟩
+        rintro rfl
+        exact ⟨hmem, Finset.Subset.refl _⟩
+      · rw [ite_eq_right hmem]
+        refine Finset.eq_empty_iff_forall_notMem.mpr fun B hB => ?_
+        rw [Finset.mem_filter] at hB
+        exact hmem (by
+          have hBA : B = A := Finset.eq_of_subset_of_card_le hB.2 (by simp [hA, hF B hB.1])
+          rw [hBA] at hB
+          exact hB.1)
+    rw [Finset.sum_congr rfl (fun B _ => starFun_eq_ite (S := B) (B := A) hA), Finset.sum_boole,
+      hfilter]
+    by_cases hmem : A ∈ F <;> simp [hmem]
+  · have hzero : (∑ B ∈ F, starFun n k B A) = 0 :=
+      Finset.sum_eq_zero fun B _ => by
+        rw [starFun, ite_eq_right (fun h => hA (mem_starFamily.mp h).1)]
+    rw [hzero]
+    rw [ite_eq_right (fun h => hA (hF A h))]
+
+/-- The indicator of a `k`-uniform family lies in the top layer `V k`. -/
+private theorem indicatorFun_mem_filtration {n k : ℕ} {F : Finset (Finset (Fin n))}
+    (hF : ∀ B ∈ F, B.card = k) : indicatorFun F ∈ starFiltration n k k := by
+  rw [indicatorFun_eq_sum_starFun hF]
+  exact Submodule.sum_mem _ fun B hB => starFun_mem_filtration (le_of_eq (hF B hB))
+
+/-- **`‖1_F‖² = |F|`**: the layer norm of the indicator of a `k`-uniform family counts its blocks. -/
+private theorem layerIP_indicator_self {n k : ℕ} (F : Finset (Finset (Fin n))) :
+    layerIP n k (indicatorFun F) (indicatorFun F)
+      = ((F.filter (fun B => B.card = k)).card : ℚ) := by
+  rw [layerIP]
+  have hpoint : ∀ B : Finset (Fin n), indicatorFun F B * indicatorFun F B
+      = if B ∈ F then (1 : ℚ) else 0 := by
+    intro B
+    by_cases h : B ∈ F <;> simp [indicatorFun, h]
+  rw [Finset.sum_congr rfl (fun B _ => hpoint B), Finset.sum_boole]
+  have hset : (T0EKR.uniformSubsets n k).filter (fun B => B ∈ F)
+      = F.filter (fun B => B.card = k) := by
+    ext B
+    rw [Finset.mem_filter, Finset.mem_filter, mem_uniformSubsets]
+    tauto
+  rw [hset]
+
+/-- **The projection layer, final form.**  For a `k`-uniform family `F` (`2k < n`) the indicator
+`h = 1_F` decomposes as `h = Σ_{i ≤ k} h_i` with `h_i ∈ E i`, the pieces are pairwise orthogonal,
+and
+```
+Σ_{i ≤ k} ‖h_i‖² = ‖h‖² = |F| .
+```
+This is the `‖h_j‖²` accounting used in Huang–Zhang §3 (blueprint `w8` card "M3 projection"). -/
+private theorem projection_norm_decomposition {n k : ℕ} (hn : 2 * k < n)
+    {F : Finset (Finset (Fin n))} (hF : ∀ B ∈ F, B.card = k) :
+    ∃ hf : ℕ → Finset (Fin n) → ℚ,
+      (∀ i ≤ k, hf i ∈ kneserEigenspace n k i) ∧
+        indicatorFun F = ∑ i ∈ Finset.range (k + 1), hf i ∧
+        (∀ i ∈ Finset.range (k + 1), ∀ j ∈ Finset.range (k + 1), i ≠ j →
+          layerIP n k (hf i) (hf j) = 0) ∧
+        (∑ i ∈ Finset.range (k + 1), layerIP n k (hf i) (hf i))
+          = layerIP n k (indicatorFun F) (indicatorFun F) ∧
+        layerIP n k (indicatorFun F) (indicatorFun F) = (F.card : ℚ) := by
+  obtain ⟨hf, hfE, hfeq⟩ := exists_sum_eigenspace hn (indicatorFun_mem_filtration hF)
+  have horth : ∀ i ∈ Finset.range (k + 1), ∀ j ∈ Finset.range (k + 1), i ≠ j →
+      layerIP n k (hf i) (hf j) = 0 := by
+    intro i hi j hj hij
+    rw [Finset.mem_range] at hi hj
+    exact layerIP_eigenspace_orthogonal hij (by omega) (by omega) hn (hfE i (by omega))
+      (hfE j (by omega))
+  refine ⟨hf, hfE, hfeq, horth, ?_, ?_⟩
+  · rw [hfeq]
+    exact (layerIP_sum_self_of_orthogonal horth).symm
+  · rw [layerIP_indicator_self, Finset.filter_true_of_mem (fun B hB => hF B hB)]
+
+
+
 end T0EKR.Proofs
