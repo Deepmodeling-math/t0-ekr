@@ -309,3 +309,214 @@ private theorem zeta_inj (i : ℕ) : ∀ (U : Finset α) (k : ℕ) (x : Finset �
       have hsame : x S = x S₀ :=
         eq_of_swap hpair S S₀ hSU (hS₀S.trans hAU) hSc hS₀c
       exact hx (by rw [hsame, hzero])
+
+/-! ## 2. Star vectors on the `k`-th layer, Wilson's Gram formula, and positivity
+
+We now instantiate §1 on `Fin n`.  `F_i = span{u_S : |S| = i}` where `u_S` is the indicator of
+the star `{A : |A| = k, S ⊆ A}`.  The Gram entry is Wilson's formula
+`⟨u_S, u_T⟩ = #(star S ∩ star T) = C(n − |S∪T|, k − |S∪T|)` (zero when `|S∪T| > k`), i.e.
+`GramFun`.  The Gram quadratic form is `Σ_{|A| = k} (Σ_{S ⊆ A} x_S)²`, so its kernel is exactly the
+kernel of the incidence transform, which §1 shows is trivial. -/
+
+/-- The star at `S`: all `k`-subsets of `Fin n` containing `S`. -/
+private def starFamily (n k : ℕ) (S : Finset (Fin n)) : Finset (Finset (Fin n)) :=
+  ((Finset.univ : Finset (Fin n)).powersetCard k).filter (fun A => S ⊆ A)
+
+private theorem mem_starFamily {n k : ℕ} {S A : Finset (Fin n)} :
+    A ∈ starFamily n k S ↔ A.card = k ∧ S ⊆ A := by
+  simp [starFamily, Finset.mem_powersetCard]
+
+/-- The star indicator vector `u_S` on the `k`-th layer. -/
+private def starVec (n k : ℕ) (S : Finset (Fin n)) : Finset (Fin n) → ℚ :=
+  fun A => if A ∈ starFamily n k S then 1 else 0
+
+private theorem starVec_apply {n k : ℕ} {S A : Finset (Fin n)} :
+    starVec n k S A = if A.card = k ∧ S ⊆ A then 1 else 0 := by
+  rw [starVec]
+  by_cases h : A ∈ starFamily n k S
+  · rw [ite_eq_left h, ite_eq_left (mem_starFamily.mp h)]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h (mem_starFamily.mpr hc))]
+
+/-- Pointwise value of a linear combination of stars: at a `k`-set `A` it is the sum of the
+coefficients over the `S ⊆ A`. -/
+private theorem sum_starVec_apply {n k : ℕ} (X : Finset (Finset (Fin n)))
+    (c : Finset (Fin n) → ℚ) {A : Finset (Fin n)} (hA : A.card = k) :
+    (∑ S ∈ X, c S • starVec n k S) A = ∑ S ∈ X, if S ⊆ A then c S else 0 := by
+  rw [Finset.sum_apply]
+  refine Finset.sum_congr rfl fun S _ => ?_
+  rw [Pi.smul_apply, smul_eq_mul, starVec_apply]
+  by_cases h : S ⊆ A
+  · rw [ite_eq_left ⟨hA, h⟩, mul_one, ite_eq_left h]
+  · rw [ite_eq_right (fun hc => h hc.2), mul_zero, ite_eq_right h]
+
+/-- The layer inner product on the `k`-th layer (equal to a sum over `T0EKR.uniformSubsets n k`). -/
+private abbrev layerInner (n k : ℕ) (f g : Finset (Fin n) → ℚ) : ℚ :=
+  ∑ A ∈ (Finset.univ : Finset (Fin n)).powersetCard k, f A * g A
+
+/-- `layerInner` is the repo's layer sum over `T0EKR.uniformSubsets`. -/
+private theorem layerInner_eq_uniformSubsets (n k : ℕ) (f g : Finset (Fin n) → ℚ) :
+    layerInner n k f g = ∑ A ∈ T0EKR.uniformSubsets n k, f A * g A := rfl
+
+/-- The Gram entry of the star basis, as an explicit binomial with the honest case split
+(`0` when no `k`-set can contain both `S` and `T`). -/
+private def GramFun (n k : ℕ) (S T : Finset (Fin n)) : ℕ :=
+  if (S ∪ T).card ≤ k then Nat.choose (n - (S ∪ T).card) (k - (S ∪ T).card) else 0
+
+/-- **Wilson's formula** in inner-product form: `⟨u_S, u_T⟩ = C(n − |S∪T|, k − |S∪T|)`
+(with the `0` convention off `|S∪T| ≤ k`). -/
+private theorem layerInner_starVec_eq_GramFun (n k : ℕ) (S T : Finset (Fin n)) :
+    layerInner n k (starVec n k S) (starVec n k T) = (GramFun n k S T : ℚ) := by
+  rw [layerInner]
+  have h1 : ∀ A ∈ (Finset.univ : Finset (Fin n)).powersetCard k,
+      starVec n k S A * starVec n k T A = if S ∪ T ⊆ A then (1 : ℚ) else 0 := by
+    intro A hA
+    have hc : A.card = k := (Finset.mem_powersetCard.mp hA).2
+    rw [starVec_apply, starVec_apply]
+    by_cases hS : S ⊆ A <;> by_cases hT : T ⊆ A <;>
+      simp [hc, hS, hT, Finset.union_subset_iff]
+  rw [Finset.sum_congr rfl h1, Finset.sum_boole, GramFun]
+  by_cases h : (S ∪ T).card ≤ k
+  · rw [ite_eq_left h]
+    exact congrArg (Nat.cast : ℕ → ℚ) (by
+      rw [Finset.card_filter_powersetCard_subset (S ∪ T) (Finset.univ : Finset (Fin n)) k
+        (Finset.subset_univ _) h, Finset.card_univ, Fintype.card_fin])
+  · rw [ite_eq_right h]
+    exact congrArg (Nat.cast : ℕ → ℚ) (by
+      rw [Finset.card_eq_zero.mpr ?_]
+      refine Finset.eq_empty_iff_forall_notMem.mpr fun A hA => ?_
+      rw [Finset.mem_filter] at hA
+      have hAk : A.card = k := (Finset.mem_powersetCard.mp hA.1).2
+      exact h (hAk ▸ Finset.card_le_card hA.2))
+
+/-- **The star Gram matrix, fully explicit.**  For coefficient functions `a, b` on the families
+`X`, `Y` of index sets,
+`⟨Σ_{S∈X} a_S u_S, Σ_{T∈Y} b_T u_T⟩ = Σ_{S∈X} Σ_{T∈Y} a_S b_T · C(n − |S∪T|, k − |S∪T|)`,
+i.e. the Gram matrix of the star basis *is* the explicit binomial matrix `GramFun`. -/
+private theorem layerInner_sum_starVec (n k : ℕ) (X Y : Finset (Finset (Fin n)))
+    (a b : Finset (Fin n) → ℚ) :
+    layerInner n k (∑ S ∈ X, a S • starVec n k S) (∑ T ∈ Y, b T • starVec n k T)
+      = ∑ S ∈ X, ∑ T ∈ Y, a S * b T * (GramFun n k S T : ℚ) := by
+  rw [layerInner]
+  have hpt : ∀ A ∈ (Finset.univ : Finset (Fin n)).powersetCard k,
+      (∑ S ∈ X, a S • starVec n k S) A * (∑ T ∈ Y, b T • starVec n k T) A
+        = ∑ S ∈ X, ∑ T ∈ Y, a S * b T * (starVec n k S A * starVec n k T A) := by
+    intro A _
+    rw [Finset.sum_apply, Finset.sum_apply, Finset.sum_mul_sum]
+    refine Finset.sum_congr rfl fun S _ => Finset.sum_congr rfl fun T _ => ?_
+    simp only [Pi.smul_apply, smul_eq_mul]
+    ring
+  rw [Finset.sum_congr rfl hpt, Finset.sum_comm]
+  refine Finset.sum_congr rfl fun S _ => ?_
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun T _ => ?_
+  have hfac : (∑ A ∈ (Finset.univ : Finset (Fin n)).powersetCard k,
+        a S * b T * (starVec n k S A * starVec n k T A))
+      = a S * b T * ∑ A ∈ (Finset.univ : Finset (Fin n)).powersetCard k,
+          starVec n k S A * starVec n k T A := by
+    rw [Finset.mul_sum]
+  rw [hfac, show (∑ A ∈ (Finset.univ : Finset (Fin n)).powersetCard k,
+        starVec n k S A * starVec n k T A) = (GramFun n k S T : ℚ) from
+      layerInner_starVec_eq_GramFun n k S T]
+
+/-- The Gram quadratic form is a sum of squares (of the pointwise values of the combination). -/
+private theorem layerInner_self_eq_sum_sq (n k : ℕ) (f : Finset (Fin n) → ℚ) :
+    layerInner n k f f = ∑ A ∈ (Finset.univ : Finset (Fin n)).powersetCard k, (f A) ^ 2 := by
+  rw [layerInner]
+  exact Finset.sum_congr rfl fun A _ => by ring
+
+/-- **Raw form of the linear independence of the level-`i` stars.**  If `x` is supported on the
+`i`-subsets and `Σ_{|S| = i} x_S u_S = 0`, then `x ≡ 0` (for `i ≤ k`, `i + k ≤ n`).
+This is `zeta_inj` applied to the pointwise values of the combination. -/
+private theorem starVec_sum_eq_zero_imp (n k i : ℕ) (hik : i ≤ k) (hn : i + k ≤ n)
+    (x : Finset (Fin n) → ℚ) (hx : ∀ S, S.card ≠ i → x S = 0)
+    (hsum : (∑ S ∈ (Finset.univ : Finset (Fin n)).powersetCard i, x S • starVec n k S) = 0) :
+    ∀ S, x S = 0 := by
+  refine zeta_inj i (Finset.univ : Finset (Fin n)) k x ?_ ?_ hik (by simpa using hn)
+  · intro S hS
+    exact ⟨Finset.subset_univ S, by
+      by_contra hc
+      exact hS (hx S hc)⟩
+  · intro A _ hA
+    have hpt := congr_fun hsum A
+    simp only [Pi.zero_apply] at hpt
+    rw [← sum_starVec_apply ((Finset.univ : Finset (Fin n)).powersetCard i) x hA]
+    exact hpt
+
+/-- **The level-`i` stars are linearly independent on the `k`-th layer** for `i ≤ k`, `i + k ≤ n`.
+This is exactly `dim F_i = C(n,i)`. -/
+private theorem starVec_linearIndependent {n k i : ℕ} (hik : i ≤ k) (hn : i + k ≤ n) :
+    LinearIndependent ℚ
+      (fun S : {S : Finset (Fin n) // S.card = i} => starVec n k S.1) := by
+  rw [Fintype.linearIndependent_iff]
+  intro c hc S
+  set x : Finset (Fin n) → ℚ := fun T => if h : T.card = i then c ⟨T, h⟩ else 0 with hx
+  have hxne : ∀ T, T.card ≠ i → x T = 0 := by
+    intro T hT
+    show (if h : T.card = i then c ⟨T, h⟩ else 0) = 0
+    exact dite_eq_right hT
+  have hmem : ∀ T, T ∈ (Finset.univ : Finset (Fin n)).powersetCard i ↔ T.card = i := by
+    intro T
+    simp [Finset.mem_powersetCard]
+  have hxval : ∀ a : {T : Finset (Fin n) // T.card = i}, x a.1 = c a := by
+    intro a
+    show (if h : a.1.card = i then c ⟨a.1, h⟩ else 0) = c a
+    rw [dite_eq_left a.2]
+  have hsum : (∑ T ∈ (Finset.univ : Finset (Fin n)).powersetCard i, x T • starVec n k T) = 0 := by
+    rw [Finset.sum_subtype (s := (Finset.univ : Finset (Fin n)).powersetCard i)
+      (p := fun T : Finset (Fin n) => T.card = i) (h := hmem) (f := fun T => x T • starVec n k T)]
+    rw [show (∑ a : {T : Finset (Fin n) // T.card = i}, x a.1 • starVec n k a.1)
+        = ∑ a : {T : Finset (Fin n) // T.card = i}, c a • starVec n k a.1 from
+      Fintype.sum_congr _ _ fun a => by rw [hxval a]]
+    exact hc
+  have hzero : x S.1 = 0 := starVec_sum_eq_zero_imp n k i hik hn x hxne hsum S.1
+  rw [hxval S] at hzero
+  exact hzero
+
+/-- **Positive definiteness of the star Gram matrix.**  For `i ≤ k`, `i + k ≤ n`, and `x` a
+non-zero coefficient function supported on the `i`-subsets of `Fin n`,
+`0 < Σ_{S,T} x_S x_T C(n − |S∪T|, k − |S∪T|)`.  This is the precise form of "`G_i` is
+non-singular": the quadratic form of the explicit Gram matrix has trivial kernel. -/
+private theorem starGram_posdef {n k i : ℕ} (hik : i ≤ k) (hn : i + k ≤ n)
+    (x : Finset (Fin n) → ℚ) (hxne : ∀ S, S.card ≠ i → x S = 0) (hx : x ≠ 0) :
+    0 < ∑ S ∈ (Finset.univ : Finset (Fin n)).powersetCard i,
+          ∑ T ∈ (Finset.univ : Finset (Fin n)).powersetCard i,
+            x S * x T * (GramFun n k S T : ℚ) := by
+  set f : Finset (Fin n) → ℚ := ∑ S ∈ (Finset.univ : Finset (Fin n)).powersetCard i,
+    x S • starVec n k S with hf
+  have hgram : (∑ S ∈ (Finset.univ : Finset (Fin n)).powersetCard i,
+        ∑ T ∈ (Finset.univ : Finset (Fin n)).powersetCard i,
+          x S * x T * (GramFun n k S T : ℚ)) = layerInner n k f f := by
+    rw [hf]
+    exact (layerInner_sum_starVec n k _ _ x x).symm
+  have hone : ∃ A ∈ (Finset.univ : Finset (Fin n)).powersetCard k, f A ≠ 0 := by
+    by_contra h
+    simp only [not_exists, not_and, not_not] at h
+    refine hx (funext fun S => ?_)
+    by_cases hSi : S.card = i
+    · refine zeta_inj i (Finset.univ : Finset (Fin n)) k x ?_ ?_ hik (by simpa using hn) S
+      · intro T hT
+        exact ⟨Finset.subset_univ T, by
+          by_contra hc
+          exact hT (hxne T hc)⟩
+      · intro A _ hA
+        have hAU : A ∈ (Finset.univ : Finset (Fin n)).powersetCard k :=
+          Finset.mem_powersetCard.mpr ⟨Finset.subset_univ A, hA⟩
+        have := h A hAU
+        rw [hf, sum_starVec_apply _ x hA] at this
+        exact this
+    · rw [hxne S hSi]
+      rfl
+  obtain ⟨A, hA, hAne⟩ := hone
+  rw [hgram, layerInner_self_eq_sum_sq]
+  refine Finset.sum_pos' (fun B _ => sq_nonneg _) ⟨A, hA, ?_⟩
+  rw [pow_two]
+  exact mul_self_pos.mpr hAne
+
+/-- **`dim F_i = C(n,i)`.**  The span of the level-`i` stars on the `k`-th layer has dimension
+`C(n,i)` for `i ≤ k`, `i + k ≤ n` — gap 1 of M3.2. -/
+private theorem starSpan_finrank {n k i : ℕ} (hik : i ≤ k) (hn : i + k ≤ n) :
+    Module.finrank ℚ (Submodule.span ℚ
+        (Set.range (fun S : {S : Finset (Fin n) // S.card = i} => starVec n k S.1)))
+      = Nat.choose n i := by
+  rw [finrank_span_eq_card (starVec_linearIndependent hik hn), Fintype.card_finset_len]
+  simp
