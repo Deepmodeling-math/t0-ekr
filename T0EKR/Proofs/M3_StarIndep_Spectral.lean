@@ -566,3 +566,15 @@ private theorem layerInner_starVec_self_pos {n k i : ℕ} (hkn : k ≤ n) {S : F
     0 < layerInner n k (starVec n k S) (starVec n k S) := by
   rw [layerInner_starVec_eq_GramFun]
   exact_mod_cast gramFun_pos hkn (by rw [Finset.union_self, hS]; exact hik)
+
+/-! ## 4. The form used by M3.2
+
+M3.2 assumes `n ≥ 2k + 2d − 3` with `d < k`, hence `2k ≤ n`; with `i ≤ k` this gives
+`i + k ≤ 2k ≤ n`, so the hypothesis of §2 is automatically available there. -/
+
+/-- `dim F_i = C(n,i)` under the M3.2 range `2k ≤ n`, `i ≤ k`. -/
+private theorem starSpan_finrank_of_two_mul_le {n k i : ℕ} (hik : i ≤ k) (h2k : 2 * k ≤ n) :
+    Module.finrank ℚ (Submodule.span ℚ
+        (Set.range (fun S : {S : Finset (Fin n) // S.card = i} => starVec n k S.1)))
+      = Nat.choose n i :=
+  starSpan_finrank hik (by omega)
