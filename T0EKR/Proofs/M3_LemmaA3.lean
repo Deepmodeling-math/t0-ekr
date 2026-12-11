@@ -35,6 +35,8 @@ The paper's proof structure (formalized here):
 Everything in this file is `private`: no milestone binding is claimed and nothing is exported.
 -/
 
+set_option maxHeartbeats 800000
+
 namespace T0EKR.Proofs
 
 /-! ## 0. Factorial helper -/
@@ -513,6 +515,20 @@ private theorem hzBe_pos {k d i : ℕ} (hi : 1 ≤ i) (hid : i ≤ d) (hdk : d <
   unfold hzBe
   exact div_pos (by exact_mod_cast h1) (by exact_mod_cast h2)
 
+private theorem hzKA_p {k i : ℕ} (h : i - 1 ≤ k - 1) : (0 : ℚ) < ((hzKA k i : ℕ) : ℚ) :=
+  hz_cast_pos (by simpa [hzKA] using h)
+
+private theorem hzPA_p {k d i : ℕ} (h : i - 1 ≤ k + 2 * d - 4) :
+    (0 : ℚ) < ((hzPA k d i : ℕ) : ℚ) :=
+  hz_cast_pos (by simpa [hzPA] using h)
+
+private theorem hzDB_p {d i : ℕ} (h : i - 1 ≤ d - 1) : (0 : ℚ) < ((hzDB d i : ℕ) : ℚ) :=
+  hz_cast_pos (by simpa [hzDB] using h)
+
+private theorem hzQA_p {k d i : ℕ} (h : i - 1 ≤ 2 * k + d - 4) :
+    (0 : ℚ) < ((hzQA k d i : ℕ) : ℚ) :=
+  hz_cast_pos (by simpa [hzQA] using h)
+
 /-- (**F1**) `α` decreases in `i`: `α_{i+1} ≤ α_i`. -/
 private theorem hzAl_succ_le {k d i : ℕ} (hi : 1 ≤ i) (hid : i + 1 ≤ d) (hdk : d < k) :
     hzAl k d (i + 1) ≤ hzAl k d i := by
@@ -524,13 +540,251 @@ private theorem hzAl_succ_le {k d i : ℕ} (hi : 1 ≤ i) (hid : i + 1 ≤ d) (h
         = (k - i) * (hzKA k i * hzPA k d i) := by ring
       _ ≤ (k + 2 * d - 3 - i) * (hzKA k i * hzPA k d i) := Nat.mul_le_mul_right _ h1
       _ = hzKA k i * ((k + 2 * d - 3 - i) * hzPA k d i) := by ring
-  have hp : (0 : ℚ) < ((hzPA k d (i + 1) : ℕ) : ℚ) := by
-    simpa [hzPA] using hz_cast_pos (a := k + 2 * d - 4) (b := i + 1 - 1) (by omega)
-  have hq : (0 : ℚ) < ((hzPA k d i : ℕ) : ℚ) := by
-    simpa [hzPA] using hz_cast_pos (a := k + 2 * d - 4) (b := i - 1) (by omega)
+  have hp : (0 : ℚ) < ((hzPA k d (i + 1) : ℕ) : ℚ) := hzPA_p (by omega)
+  have hq : (0 : ℚ) < ((hzPA k d i : ℕ) : ℚ) := hzPA_p (by omega)
   simp only [hzAl]
   rw [div_le_div_iff₀ hp hq]
   exact_mod_cast hnat
+
+
+/-- (**F2**) `βᵢ ≤ αᵢ`, so that `αᵢ - βᵢ ≥ 0`.  Term-by-term: `(d-1)_{i-1} ≤ (k-1)_{i-1}` and
+`(k+2d-4)_{i-1} ≤ (2k+d-4)_{i-1}` (both use `d < k`). -/
+private theorem hzBe_le_Al {k d i : ℕ} (hi : 1 ≤ i) (hid : i ≤ d) (hdk : d < k) :
+    hzBe k d i ≤ hzAl k d i := by
+  have hnat : hzDB d i * hzPA k d i ≤ hzKA k i * hzQA k d i :=
+    Nat.mul_le_mul
+      (Nat.descFactorial_le (i - 1) (by omega))
+      (Nat.descFactorial_le (i - 1) (by omega))
+  have hp : (0 : ℚ) < ((hzQA k d i : ℕ) : ℚ) := hzQA_p (by omega)
+  have hq : (0 : ℚ) < ((hzPA k d i : ℕ) : ℚ) := hzPA_p (by omega)
+  simp only [hzAl, hzBe]
+  rw [div_le_div_iff₀ hp hq]
+  exact_mod_cast hnat
+
+/-- (**F3**) `β/α` decreases in `i`: `β_{i+1}·α_i ≤ β_i·α_{i+1}`. -/
+private theorem hz_cross {k d i : ℕ} (hi : 1 ≤ i) (hid : i + 1 ≤ d) (hdk : d < k) :
+    hzBe k d (i + 1) * hzAl k d i ≤ hzBe k d i * hzAl k d (i + 1) := by
+  have hid' : i ≤ d := by omega
+  have hnat : (d - i) * (k + 2 * d - 3 - i) ≤ (k - i) * (2 * k + d - 3 - i) := by
+    have hA : k + 2 * d - 3 - i + (k - d) = 2 * k + d - 3 - i := by omega
+    have hB : d - i + (k - d) = k - i := by omega
+    calc (d - i) * (k + 2 * d - 3 - i)
+        ≤ (d - i + (k - d)) * (k + 2 * d - 3 - i + (k - d)) :=
+          Nat.mul_le_mul (Nat.le_add_right _ _) (Nat.le_add_right _ _)
+      _ = (k - i) * (2 * k + d - 3 - i) := by rw [hA, hB]
+  have hq : ((d - i : ℕ) : ℚ) * ((k + 2 * d - 3 - i : ℕ) : ℚ)
+      ≤ ((k - i : ℕ) : ℚ) * ((2 * k + d - 3 - i : ℕ) : ℚ) := by
+    exact_mod_cast hnat
+  have hKA0 : ((hzKA k i : ℕ) : ℚ) ≠ 0 := ne_of_gt (hzKA_p (by omega))
+  have hPA0 : ((hzPA k d i : ℕ) : ℚ) ≠ 0 := ne_of_gt (hzPA_p (by omega))
+  have hDB0 : ((hzDB d i : ℕ) : ℚ) ≠ 0 := ne_of_gt (hzDB_p (by omega))
+  have hQA0 : ((hzQA k d i : ℕ) : ℚ) ≠ 0 := ne_of_gt (hzQA_p (by omega))
+  have hdi : ((d - i : ℕ) : ℚ) ≠ 0 := by
+    rw [Nat.cast_sub (by omega : i ≤ d)]
+    have : ((i : ℚ)) < d := by exact_mod_cast (by omega : i < d)
+    linarith
+  have hki : ((k - i : ℕ) : ℚ) ≠ 0 := by
+    rw [Nat.cast_sub (by omega : i ≤ k)]
+    have : ((i : ℚ)) < k := by exact_mod_cast (by omega : i < k)
+    linarith
+  have hPAs : ((k + 2 * d - 3 - i : ℕ) : ℚ) ≠ 0 := by
+    have : 0 < ((k + 2 * d - 3 - i : ℕ) : ℚ) := by exact_mod_cast (by omega : 0 < k + 2 * d - 3 - i)
+    exact ne_of_gt this
+  have hQAs : ((2 * k + d - 3 - i : ℕ) : ℚ) ≠ 0 := by
+    have : 0 < ((2 * k + d - 3 - i : ℕ) : ℚ) := by exact_mod_cast (by omega : 0 < 2 * k + d - 3 - i)
+    exact ne_of_gt this
+  simp only [hzAl, hzBe, hz_KA_succ hi, hz_PA_succ hi hid', hz_DB_succ hi hid',
+    hz_QA_succ hi hid']
+  push_cast
+  field_simp
+  nlinarith [hq]
+
+/-- (**F4**) `αᵢ - βᵢ` decreases in `i` at the base case.  Writing `N = 2k+2d-3`, the difference is
+equivalent to `(2d-3)·(N-d-i)·p·s ≥ (2k-3)·(N-k-i)·r·q` (with `p,q,r,s` the four falling
+factorials), and each of the four factors matches term-by-term. -/
+private theorem hz_diff_le {k d i : ℕ} (h3 : 3 ≤ i) (hid : i + 1 ≤ d) (hdk : d < k) :
+    hzAl k d (i + 1) - hzBe k d (i + 1) ≤ hzAl k d i - hzBe k d i := by
+  have hi : 1 ≤ i := by omega
+  have hid' : i ≤ d := by omega
+  have hd3 : 3 ≤ d := by omega
+  have hkd : d + 1 ≤ k := hdk
+  -- the four falling-factorial factorisations (first factors split off)
+  have eKA : hzKA k i = (k - 3).descFactorial (i - 3) * ((k - 1) * (k - 2)) := by
+    have h := Nat.descFactorial_mul_descFactorial (n := k - 1) (m := i - 1) (k := 2) (by omega)
+    rw [show k - 1 - 2 = k - 3 by omega, show i - 1 - 2 = i - 3 by omega, df_two (k - 1)] at h
+    exact h.symm
+  have eDB : hzDB d i = (d - 3).descFactorial (i - 3) * ((d - 1) * (d - 2)) := by
+    have h := Nat.descFactorial_mul_descFactorial (n := d - 1) (m := i - 1) (k := 2) (by omega)
+    rw [show d - 1 - 2 = d - 3 by omega, show i - 1 - 2 = i - 3 by omega, df_two (d - 1)] at h
+    exact h.symm
+  have eQA : hzQA k d (i + 1) = (2 * k + d - 4 - 3).descFactorial (i - 3)
+      * (2 * k + d - 4).descFactorial 3 := by
+    unfold hzQA
+    rw [show i + 1 - 1 = i by omega]
+    exact (Nat.descFactorial_mul_descFactorial (n := 2 * k + d - 4) (m := i) (k := 3) h3).symm
+  have ePA : hzPA k d (i + 1) = (k + 2 * d - 4 - 3).descFactorial (i - 3)
+      * (k + 2 * d - 4).descFactorial 3 := by
+    unfold hzPA
+    rw [show i + 1 - 1 = i by omega]
+    exact (Nat.descFactorial_mul_descFactorial (n := k + 2 * d - 4) (m := i) (k := 3) h3).symm
+  -- the two-factor comparison `(2d-3)(k-1)(k-2) ≥ (2k-3)(d-1)(d-2)`, over `ℚ`
+  have hI : (2 * (d : ℚ) - 3) * ((k - 1) * (k - 2)) ≥ (2 * (k : ℚ) - 3) * ((d - 1) * (d - 2)) := by
+    have hfac : (2 * (d : ℚ) - 3) * ((k : ℚ) - 1) * ((k : ℚ) - 2)
+        - (2 * (k : ℚ) - 3) * ((d : ℚ) - 1) * ((d : ℚ) - 2)
+        = ((k : ℚ) - d) * (2 * (k : ℚ) * (d : ℚ) - 3 * (k : ℚ) - 3 * (d : ℚ) + 5) := by
+      ring
+    have h1 : (0 : ℚ) ≤ (k : ℚ) - d := by
+      have : (d : ℚ) ≤ k := by exact_mod_cast (le_of_lt hdk)
+      linarith
+    have h2 : (0 : ℚ) ≤ 2 * (k : ℚ) * (d : ℚ) - 3 * (k : ℚ) - 3 * (d : ℚ) + 5 := by
+      have hk2 : (1 : ℚ) ≤ (k : ℚ) - d := by
+        have hcast : (d : ℚ) + 1 ≤ k := by exact_mod_cast hkd
+        linarith
+      have hd2 : (0 : ℚ) ≤ 2 * (d : ℚ) - 3 := by
+        have hcast : (3 : ℚ) ≤ d := by exact_mod_cast hd3
+        linarith
+      have hh : (0 : ℚ) ≤ ((k : ℚ) - d - 1) * (2 * (d : ℚ) - 3) :=
+        mul_nonneg (by linarith) hd2
+      nlinarith [hh, sq_nonneg ((d : ℚ) - 1)]
+    nlinarith [hfac, h1, h2]
+  have hI' : (0 : ℚ) ≤ ((k - 1 : ℕ) : ℚ) * ((k - 2 : ℕ) : ℚ) := mul_nonneg (by positivity) (by positivity)
+  -- the three falling-factorial comparisons
+  have h1 : (d - 3).descFactorial (i - 3) ≤ (k - 3).descFactorial (i - 3) :=
+    Nat.descFactorial_le (i - 3) (by omega)
+  have h2 : (k + 2 * d - 4 - 3).descFactorial (i - 3) ≤ (2 * k + d - 4 - 3).descFactorial (i - 3) :=
+    Nat.descFactorial_le (i - 3) (by omega)
+  have h3' : (k + 2 * d - 4).descFactorial 3 ≤ (2 * k + d - 4).descFactorial 3 :=
+    Nat.descFactorial_le 3 (by omega)
+  -- assemble the ℕ inequality `(2d-3)·hzQA(i+1)·hzKA(i) ≥ (2k-3)·hzPA(i+1)·hzDB(i)`
+  have hkey : (2 * (d : ℚ) - 3) * ((hzQA k d (i + 1) : ℕ) : ℚ) * ((hzKA k i : ℕ) : ℚ)
+      ≥ (2 * (k : ℚ) - 3) * ((hzPA k d (i + 1) : ℕ) : ℚ) * ((hzDB d i : ℕ) : ℚ) := by
+    have hIcast : (2 * (d : ℚ) - 3) * (((k - 1 : ℕ) : ℚ) * ((k - 2 : ℕ) : ℚ))
+        ≥ (2 * (k : ℚ) - 3) * (((d - 1 : ℕ) : ℚ) * ((d - 2 : ℕ) : ℚ)) := by
+      have hk1 : ((k - 1 : ℕ) : ℚ) = (k : ℚ) - 1 := by
+        rw [Nat.cast_sub (by omega : 1 ≤ k)]; norm_num
+      have hk2 : ((k - 2 : ℕ) : ℚ) = (k : ℚ) - 2 := by
+        rw [Nat.cast_sub (by omega : 2 ≤ k)]; norm_num
+      have hd1 : ((d - 1 : ℕ) : ℚ) = (d : ℚ) - 1 := by
+        rw [Nat.cast_sub (by omega : 1 ≤ d)]; norm_num
+      have hd2 : ((d - 2 : ℕ) : ℚ) = (d : ℚ) - 2 := by
+        rw [Nat.cast_sub (by omega : 2 ≤ d)]; norm_num
+      rw [hk1, hk2, hd1, hd2]; exact hI
+    have hg1 : ((d - 3).descFactorial (i - 3) : ℚ) ≤ ((k - 3).descFactorial (i - 3) : ℚ) := by
+      exact_mod_cast h1
+    have hg2 : ((k + 2 * d - 4 - 3).descFactorial (i - 3) : ℚ)
+        ≤ ((2 * k + d - 4 - 3).descFactorial (i - 3) : ℚ) := by
+      exact_mod_cast h2
+    have hg3 : ((k + 2 * d - 4).descFactorial 3 : ℚ) ≤ ((2 * k + d - 4).descFactorial 3 : ℚ) := by
+      exact_mod_cast h3'
+    have ha : (0 : ℚ) ≤ ((d - 3).descFactorial (i - 3) : ℚ) := by positivity
+    have hb : (0 : ℚ) ≤ ((k + 2 * d - 4 - 3).descFactorial (i - 3) : ℚ) := by positivity
+    have hc : (0 : ℚ) ≤ ((k + 2 * d - 4).descFactorial 3 : ℚ) := by positivity
+    have hgg : (0 : ℚ) ≤ ((d - 1 : ℕ) : ℚ) * ((d - 2 : ℕ) : ℚ) :=
+      mul_nonneg (by positivity) (by positivity)
+    have hk3 : (0 : ℚ) ≤ 2 * (k : ℚ) - 3 := by
+      have : (3 : ℚ) ≤ k := by exact_mod_cast (by omega : 3 ≤ k)
+      linarith
+    have hd4 : (0 : ℚ) ≤ (2 * (k : ℚ) - 3) * (((d - 1 : ℕ) : ℚ) * ((d - 2 : ℕ) : ℚ)) :=
+      mul_nonneg hk3 hgg
+    -- step 1: `(2d-3)·(k-1)(k-2)·(k-3)_{i-3} ≥ (2k-3)·(d-1)(d-2)·(d-3)_{i-3}`
+    have hstep1 : (2 * (d : ℚ) - 3) * ((hzKA k i : ℕ) : ℚ)
+        ≥ (2 * (k : ℚ) - 3) * ((hzDB d i : ℕ) : ℚ) := by
+      have hka : ((hzKA k i : ℕ) : ℚ)
+          = ((k - 3).descFactorial (i - 3) : ℚ) * (((k - 1 : ℕ) : ℚ) * ((k - 2 : ℕ) : ℚ)) := by
+        rw [eKA]; push_cast; ring
+      have hdb : ((hzDB d i : ℕ) : ℚ)
+          = ((d - 3).descFactorial (i - 3) : ℚ) * (((d - 1 : ℕ) : ℚ) * ((d - 2 : ℕ) : ℚ)) := by
+        rw [eDB]; push_cast; ring
+      rw [hka, hdb]
+      calc (2 * (d : ℚ) - 3) * (((k - 3).descFactorial (i - 3) : ℚ)
+              * (((k - 1 : ℕ) : ℚ) * ((k - 2 : ℕ) : ℚ)))
+          = ((2 * (d : ℚ) - 3) * (((k - 1 : ℕ) : ℚ) * ((k - 2 : ℕ) : ℚ)))
+              * ((k - 3).descFactorial (i - 3) : ℚ) := by ring
+        _ ≥ ((2 * (k : ℚ) - 3) * (((d - 1 : ℕ) : ℚ) * ((d - 2 : ℕ) : ℚ)))
+              * ((k - 3).descFactorial (i - 3) : ℚ) :=
+            mul_le_mul_of_nonneg_right hIcast (by positivity)
+        _ ≥ ((2 * (k : ℚ) - 3) * (((d - 1 : ℕ) : ℚ) * ((d - 2 : ℕ) : ℚ)))
+              * ((d - 3).descFactorial (i - 3) : ℚ) :=
+            mul_le_mul_of_nonneg_left hg1 hd4
+        _ = (2 * (k : ℚ) - 3) * (((d - 3).descFactorial (i - 3) : ℚ)
+              * (((d - 1 : ℕ) : ℚ) * ((d - 2 : ℕ) : ℚ))) := by ring
+    have hQAnn : (0 : ℚ) ≤ ((hzQA k d (i + 1) : ℕ) : ℚ) := by positivity
+    have hDBnn : (0 : ℚ) ≤ ((hzDB d i : ℕ) : ℚ) := by positivity
+    have hQle : ((hzPA k d (i + 1) : ℕ) : ℚ) ≤ ((hzQA k d (i + 1) : ℕ) : ℚ) := by
+      rw [eQA, ePA]
+      push_cast
+      exact mul_le_mul hg2 hg3 hc (by positivity)
+    calc (2 * (d : ℚ) - 3) * ((hzQA k d (i + 1) : ℕ) : ℚ) * ((hzKA k i : ℕ) : ℚ)
+        ≥ (2 * (k : ℚ) - 3) * ((hzDB d i : ℕ) : ℚ) * ((hzQA k d (i + 1) : ℕ) : ℚ) := by
+          have h := mul_le_mul_of_nonneg_right hstep1 hQAnn
+          nlinarith [h]
+      _ ≥ (2 * (k : ℚ) - 3) * ((hzPA k d (i + 1) : ℕ) : ℚ) * ((hzDB d i : ℕ) : ℚ) := by
+          have h := mul_le_mul_of_nonneg_left hQle (mul_nonneg hk3 hDBnn)
+          nlinarith [h]
+  -- convert to the difference inequality
+  set α : ℚ := ((hzKA k i : ℕ) : ℚ) with hαdef
+  set β : ℚ := ((hzPA k d i : ℕ) : ℚ) with hβdef
+  set γ : ℚ := ((hzDB d i : ℕ) : ℚ) with hγdef
+  set δ : ℚ := ((hzQA k d i : ℕ) : ℚ) with hδdef
+  have hα : 0 < α := hzKA_p (by omega)
+  have hβ : 0 < β := hzPA_p (by omega)
+  have hγ : 0 < γ := hzDB_p (by omega)
+  have hδ : 0 < δ := hzQA_p (by omega)
+  have hv : (0 : ℚ) < ((k + 2 * d - 3 - i : ℕ) : ℚ) := by
+    exact_mod_cast (by omega : 0 < k + 2 * d - 3 - i)
+  have hz : (0 : ℚ) < ((2 * k + d - 3 - i : ℕ) : ℚ) := by
+    exact_mod_cast (by omega : 0 < 2 * k + d - 3 - i)
+  have hAl1 : hzAl k d (i + 1) = ((k - i : ℕ) : ℚ) * α / (((k + 2 * d - 3 - i : ℕ) : ℚ) * β) := by
+    simp only [hzAl, hz_KA_succ hi, hz_PA_succ hi hid']
+    push_cast
+    rw [← hαdef, ← hβdef]
+  have hBe1 : hzBe k d (i + 1) = ((d - i : ℕ) : ℚ) * γ / (((2 * k + d - 3 - i : ℕ) : ℚ) * δ) := by
+    simp only [hzBe, hz_DB_succ hi hid', hz_QA_succ hi hid']
+    push_cast
+    rw [← hγdef, ← hδdef]
+  have hAl0 : hzAl k d i = α / β := by simp only [hzAl]; rw [← hαdef, ← hβdef]
+  have hBe0 : hzBe k d i = γ / δ := by simp only [hzBe]; rw [← hγdef, ← hδdef]
+  have hkeyv : (2 * (d : ℚ) - 3) * ((2 * k + d - 3 - i : ℕ) : ℚ) * δ * α
+      ≥ (2 * (k : ℚ) - 3) * ((k + 2 * d - 3 - i : ℕ) : ℚ) * β * γ := by
+    have eQAc : ((hzQA k d (i + 1) : ℕ) : ℚ) = ((2 * k + d - 3 - i : ℕ) : ℚ) * δ := by
+      rw [hz_QA_succ hi hid', hδdef]
+      push_cast
+      ring
+    have ePAc : ((hzPA k d (i + 1) : ℕ) : ℚ) = ((k + 2 * d - 3 - i : ℕ) : ℚ) * β := by
+      rw [hz_PA_succ hi hid', hβdef]
+      push_cast
+      ring
+    have h1 := hkey
+    rw [eQAc, ePAc] at h1
+    nlinarith [h1]
+  have hkey' : (2 * (d : ℚ) - 3) * α / (((k + 2 * d - 3 - i : ℕ) : ℚ) * β)
+      ≥ (2 * (k : ℚ) - 3) * γ / (((2 * k + d - 3 - i : ℕ) : ℚ) * δ) := by
+    rw [ge_iff_le, div_le_div_iff₀ (by positivity) (by positivity)]
+    nlinarith [hkeyv]
+  have e1 : α / β - ((k - i : ℕ) : ℚ) * α / (((k + 2 * d - 3 - i : ℕ) : ℚ) * β)
+      = (2 * (d : ℚ) - 3) * α / (((k + 2 * d - 3 - i : ℕ) : ℚ) * β) := by
+    have hk : ((k - i : ℕ) : ℚ) = (k : ℚ) - i := by rw [Nat.cast_sub (by omega : i ≤ k)]
+    have h2d : ((2 * d - 3 : ℕ) : ℚ) = 2 * (d : ℚ) - 3 := by
+      rw [Nat.cast_sub (by omega : 3 ≤ 2 * d)]; norm_num
+    have hv' : ((k + 2 * d - 3 - i : ℕ) : ℚ) = ((k : ℚ) - i) + (2 * (d : ℚ) - 3) := by
+      rw [show k + 2 * d - 3 - i = (k - i) + (2 * d - 3) by omega, Nat.cast_add, hk, h2d]
+    have hX : ((k : ℚ) - i) + (2 * (d : ℚ) - 3) ≠ 0 := by rw [← hv']; exact ne_of_gt hv
+    rw [hk, hv']
+    field_simp
+    ring
+  have e2 : γ / δ - ((d - i : ℕ) : ℚ) * γ / (((2 * k + d - 3 - i : ℕ) : ℚ) * δ)
+      = (2 * (k : ℚ) - 3) * γ / (((2 * k + d - 3 - i : ℕ) : ℚ) * δ) := by
+    have hk : ((d - i : ℕ) : ℚ) = (d : ℚ) - i := by rw [Nat.cast_sub (by omega : i ≤ d)]
+    have h2k : ((2 * k - 3 : ℕ) : ℚ) = 2 * (k : ℚ) - 3 := by
+      rw [Nat.cast_sub (by omega : 3 ≤ 2 * k)]; norm_num
+    have hv' : ((2 * k + d - 3 - i : ℕ) : ℚ) = ((d : ℚ) - i) + (2 * (k : ℚ) - 3) := by
+      rw [show 2 * k + d - 3 - i = (d - i) + (2 * k - 3) by omega, Nat.cast_add, hk, h2k]
+    have hY : ((d : ℚ) - i) + (2 * (k : ℚ) - 3) ≠ 0 := by rw [← hv']; exact ne_of_gt hz
+    rw [hk, hv']
+    field_simp
+    ring
+  rw [hAl1, hBe1, hAl0, hBe0]
+  linarith [hkey', e1, e2]
 
 end T0EKR.Proofs
 
