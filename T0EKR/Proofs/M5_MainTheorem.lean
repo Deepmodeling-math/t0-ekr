@@ -1,4 +1,4 @@
-import T0EKR.Spec
+import T0EKR.Proofs.M3_DegreeMatrix
 
 namespace T0EKR.Proofs
 
@@ -31,5 +31,9 @@ theorem mainTheoremStatement_iff_noHighMinDDegree :
 /-- Assemble the existence statement from the M3 contradiction. -/
 theorem M5_reduce : T0EKR.M3_NoHighMinDDegreeProp → T0EKR.MainTheoremStatement :=
   mainTheoremStatement_iff_noHighMinDDegree.mpr
+
+/-- Huang–Zhang, Theorem 1.1, with the full range of parameters. -/
+theorem huang_zhang_d_degree_ekr : T0EKR.MainTheoremStatement :=
+  M5_reduce m3_no_high_min_d_degree
 
 end T0EKR.Proofs

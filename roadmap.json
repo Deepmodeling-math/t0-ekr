@@ -136,8 +136,8 @@
           ]
         }
       ],
-      "status": "OPEN",
-      "owner": null
+      "status": "DONE",
+      "owner": "tianhanz"
     },
     {
       "id": "M4",
@@ -195,8 +195,8 @@
           ]
         }
       ],
-      "status": "OPEN",
-      "owner": null
+      "status": "DONE",
+      "owner": "tianhanz"
     }
   ]
 }
