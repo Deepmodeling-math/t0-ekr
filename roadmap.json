@@ -127,7 +127,15 @@
           ]
         }
       ],
-      "reductions": [],
+      "reductions": [
+        {
+          "decl": "T0EKR.Proofs.M3_reduce",
+          "children": [
+            "T0EKR.Subproblems.M3_BaseCaseD2Prop",
+            "T0EKR.Subproblems.M3_HigherDegreeProp"
+          ]
+        }
+      ],
       "status": "OPEN",
       "owner": null
     },
@@ -179,7 +187,14 @@
           ]
         }
       ],
-      "reductions": [],
+      "reductions": [
+        {
+          "decl": "T0EKR.Proofs.M5_reduce",
+          "children": [
+            "T0EKR.M3_NoHighMinDDegreeProp"
+          ]
+        }
+      ],
       "status": "OPEN",
       "owner": null
     }
