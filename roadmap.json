@@ -127,9 +127,17 @@
           ]
         }
       ],
-      "reductions": [],
-      "status": "OPEN",
-      "owner": null
+      "reductions": [
+        {
+          "decl": "T0EKR.Proofs.M3_reduce",
+          "children": [
+            "T0EKR.Subproblems.M3_BaseCaseD2Prop",
+            "T0EKR.Subproblems.M3_HigherDegreeProp"
+          ]
+        }
+      ],
+      "status": "DONE",
+      "owner": "tianhanz"
     },
     {
       "id": "M4",
@@ -179,9 +187,16 @@
           ]
         }
       ],
-      "reductions": [],
-      "status": "OPEN",
-      "owner": null
+      "reductions": [
+        {
+          "decl": "T0EKR.Proofs.M5_reduce",
+          "children": [
+            "T0EKR.M3_NoHighMinDDegreeProp"
+          ]
+        }
+      ],
+      "status": "DONE",
+      "owner": "tianhanz"
     }
   ]
 }
